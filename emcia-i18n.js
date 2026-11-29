@@ -104,6 +104,7 @@
       translateNode(root, lang, values);
       return;
     }
+    if (!root.querySelectorAll) return;
     const selector = attrs.map(attr => '[' + attr + ']').join(',');
     if (root.matches?.(selector)) translateAttributes(root, lang, values);
     for (const element of root.querySelectorAll(selector)) translateAttributes(element, lang, values);
