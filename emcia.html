@@ -794,26 +794,12 @@ main .page:not(#workspace):not(#home) textarea:focus-visible{outline:2px solid #
 </head>
 <body><div id="authGate"><div class="panel"><div class="emcia-login-top"><div class="emcia-display-controls">
 <button class="emcia-theme-toggle" type="button" data-toggle-theme aria-label="التبديل إلى الوضع الليلي"></button>
-<details class="emcia-language-menu">
-<summary data-language-summary aria-label="اللغة"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg></summary>
-<div class="emcia-language-options">
-<button type="button" data-language="ar" lang="ar" dir="rtl">العربية</button>
-<button type="button" data-language="fr" lang="fr" dir="ltr">Français</button>
-<button type="button" data-language="en" lang="en" dir="ltr">English</button>
-</div>
-</details>
+<button type="button" class="emcia-language-toggle" data-toggle-language data-emcia-untranslated aria-label="اللغة الحالية: العربية. التبديل إلى الفرنسية" dir="auto">ع</button>
 </div><img src="./EMCIA_Official_Logo-1.jpg" alt="الشعار الرسمي لمؤسسة EMCIA" class="emcia-login-logo" onerror="this.hidden=true"></div><div class="emcia-login-brand"><h1 data-fr="Bienvenue à EMCIA">مرحبًا بكم في EMCIA</h1><p data-fr="Gestion de l’établissement">نظام تدبير المؤسسة</p></div><form id="authForm"><label><span data-fr="Adresse e-mail">البريد الإلكتروني</span><input id="authEmail" type="email" required autocomplete="username" ></label><label for="authPassword" data-fr="Mot de passe">كلمة المرور</label><div class="emcia-password-field"><div class="emcia-eye-wrap"><input id="authPassword" type="password" required autocomplete="current-password"><input id="authPasswordVisible" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" style="display:none" oninput="document.getElementById('authPassword').value=this.value"><button class="emcia-eye-button" id="authPasswordEye" type="button" aria-label="إظهار كلمة المرور" aria-pressed="false" onclick="emciaLoginEyeClick()"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button></div></div><button id="emcia-login-submit" type="submit" data-fr="Connexion">دخول إلى الحساب</button></form><button id="emcia-forgot" type="button" style="margin-top:10px;background:#eef3f8;color:#175d8d" data-fr="Mot de passe oublié ?">نسيت كلمة المرور؟</button><div id="emcia-recovery" style="display:none"><p data-fr="Saisissez votre adresse e-mail pour recevoir le lien de réinitialisation.">أدخل بريد الحساب لإرسال رابط إعادة التعيين. افتح الرابط من البريد ثم اختر كلمة مرور جديدة.</p><form id="emcia-recovery-form"><input id="emcia-recovery-email" type="email" placeholder="البريد الإلكتروني" data-fr-placeholder="Adresse e-mail" required><button type="submit" data-fr="Envoyer le lien">إرسال رابط الاستعادة</button></form></div><div id="emcia-new-password" style="display:none"><p data-fr="Choisissez un nouveau mot de passe (8 caractères minimum).">اختر كلمة مرور جديدة (8 أحرف على الأقل).</p><form id="emcia-new-password-form"><input id="emcia-new-password-value" type="password" minlength="8" required autocomplete="new-password" placeholder="كلمة المرور الجديدة" data-fr-placeholder="Nouveau mot de passe"><input id="emcia-new-password-confirm" type="password" minlength="8" required autocomplete="new-password" placeholder="تأكيد كلمة المرور" data-fr-placeholder="Confirmer le mot de passe"><button type="submit" data-fr="Enregistrer le nouveau mot de passe">حفظ كلمة المرور الجديدة</button></form></div><p id="authStatus" role="status" aria-live="polite"></p><div class="emcia-login-footer" data-fr="Année scolaire 2026–2027">الموسم الدراسي 2026–2027</div><small data-fr="Les données sont conservées dans le système cloud de l’établissement.">البيانات محفوظة بأمان في النظام السحابي للمؤسسة.</small></div></div>
 <header class="emcia-app-header">
 <div class="emcia-display-controls">
 <button class="emcia-theme-toggle" type="button" data-toggle-theme aria-label="التبديل إلى الوضع الليلي"></button>
-<details class="emcia-language-menu">
-<summary data-language-summary aria-label="اللغة"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg></summary>
-<div class="emcia-language-options">
-<button type="button" data-language="ar" lang="ar" dir="rtl">العربية</button>
-<button type="button" data-language="fr" lang="fr" dir="ltr">Français</button>
-<button type="button" data-language="en" lang="en" dir="ltr">English</button>
-</div>
-</details>
+<button type="button" class="emcia-language-toggle" data-toggle-language data-emcia-untranslated aria-label="اللغة الحالية: العربية. التبديل إلى الفرنسية" dir="auto">ع</button>
 </div>
 <div class="emcia-header-brand" dir="ltr"><span class="emcia-header-symbol" aria-hidden="true"></span><b>EMCIA</b></div>
 <div class="emcia-header-meta">
@@ -5702,8 +5688,7 @@ div[title^="المستحقات:"]:hover,div[title^="المحصل:"]:hover{filter
 #emcia-cloud-detail{position:absolute;inset-inline-end:0;top:100%;z-index:7;min-width:min(210px,70vw);max-width:70vw;padding:8px 10px;border-radius:8px;background:var(--card);color:var(--txt);border:1px solid var(--line);font-size:12px;direction:rtl;text-align:right;overflow-wrap:anywhere;box-shadow:0 5px 14px #0003}
 #emcia-cloud-detail:empty{display:none}
 .emcia-visually-hidden{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-header.emcia-app-header .emcia-display-controls>button,.emcia-app-header .emcia-language-menu summary{width:38px;min-width:38px;height:38px}
-.emcia-app-header .emcia-language-options{inset-inline-start:0;inset-inline-end:auto}
+header.emcia-app-header .emcia-display-controls>button{width:38px;min-width:38px;height:38px}
 @media(max-width:330px){
  .emcia-app-header{gap:4px;padding-inline:8px}
  .emcia-header-symbol{width:29px;height:29px}
@@ -5711,14 +5696,9 @@ header.emcia-app-header .emcia-display-controls>button,.emcia-app-header .emcia-
  .emcia-sync-menu summary{width:20px}
 }
 header .emcia-display-controls button,#authGate .emcia-display-controls button{display:inline-flex;align-items:center;justify-content:center;width:42px;min-width:42px;height:42px;padding:0;margin:0;border:1px solid #b9c9d8;border-radius:9px;background:#edf4f9;color:#153753;font-weight:750;line-height:1}
+.emcia-language-toggle{font-size:13px}
+.emcia-language-toggle:focus-visible{outline:2px solid #479ac7;outline-offset:2px}
 #authGate{direction:inherit}
-.emcia-language-menu{position:relative;z-index:6}
-.emcia-language-menu summary{display:grid;place-items:center;width:42px;height:42px;cursor:pointer;list-style:none;border:1px solid #b9c9d8;border-radius:9px;background:#edf4f9;color:#153753}
-.emcia-language-menu summary::-webkit-details-marker{display:none}
-.emcia-language-options{position:absolute;inset-inline-end:0;top:calc(100% + 5px);min-width:132px;display:grid;gap:4px;padding:5px;border:1px solid var(--line);border-radius:9px;background:var(--card);box-shadow:0 5px 14px #0003}
-header .emcia-language-options button,#authGate .emcia-language-options button{width:100%;justify-content:flex-start;padding-inline:10px;white-space:nowrap}
-.emcia-language-options button[aria-pressed="true"]{outline:2px solid #479ac7;outline-offset:-2px}
-[data-theme="dark"] .emcia-language-menu summary{background:#22374a;color:#dceaf5;border-color:var(--line)}
 #authGate .emcia-login-logo{width:min(100%,200px);height:auto}
 #workspace .emcia-home-hero .emcia-official-logo{width:min(100%,240px);height:auto}
 #authGate .emcia-login-logo[hidden]{display:none}
@@ -5820,16 +5800,21 @@ function applyTheme(theme){
   button.title=label;
  });
 }
+const displayLanguages={
+ ar:{symbol:"ع",next:"fr",label:"اللغة الحالية: العربية. التبديل إلى الفرنسية"},
+ fr:{symbol:"Fr",next:"en",label:"Langue actuelle : français. Passer à l’anglais"},
+ en:{symbol:"Eng",next:"ar",label:"Current language: English. Switch to Arabic"}
+};
 function syncDisplayLanguage(){
  const language=root.lang;
- const labels={ar:"اللغة",fr:"Langue",en:"Language"};
  const syncLabels={ar:"حالة الاتصال والمزامنة",fr:"État de la connexion et de la synchronisation",en:"Connection and sync status"};
  document.getElementById("emcia-sync-indicator").setAttribute("aria-label",syncLabels[language]);
- document.querySelectorAll("[data-language-summary]").forEach(summary=>{
-  summary.setAttribute("aria-label",labels[language]);
-  summary.title=labels[language];
+ document.querySelectorAll("[data-toggle-language]").forEach(button=>{
+  button.textContent=displayLanguages[language].symbol;
+  const label=displayLanguages[language].label;
+  button.setAttribute("aria-label",label);
+  button.title=label;
  });
- document.querySelectorAll("[data-language]").forEach(button=>button.setAttribute("aria-pressed",String(button.dataset.language===language)));
  applyTheme(root.dataset.theme==="dark"?"dark":"light");
 }
 window.emciaSyncDisplayLanguage=syncDisplayLanguage;
@@ -5845,26 +5830,15 @@ document.querySelectorAll("[data-toggle-theme]").forEach(button=>button.addEvent
  try{localStorage.setItem("emcia_theme",next)}catch(e){}
  applyTheme(next);
 }));
-document.querySelectorAll(".emcia-language-menu").forEach(menu=>{
- const summary=menu.querySelector("summary");
- menu.addEventListener("click",event=>{
-  const button=event.target.closest("[data-language]");
-  if(!button)return;
-  const next=button.dataset.language;
-  menu.open=false;
-  summary.focus();
+document.querySelectorAll("[data-toggle-language]").forEach(button=>{
+ button.addEventListener("click",()=>{
+  const next=displayLanguages[root.lang].next;
   if(typeof window.setLang==="function"){window.setLang(next);return}
   try{localStorage.setItem("emcia_lang",next)}catch(e){}
   root.lang=next;
   root.dir=next==="ar"?"rtl":"ltr";
   syncDisplayLanguage();
- window.EMCIA_I18N.localize(document.body,next);
- });
- menu.addEventListener("keydown",event=>{
-  if(event.key==="Escape"&&menu.open){menu.open=false;summary.focus()}
- });
- document.addEventListener("pointerdown",event=>{
-  if(menu.open&&!menu.contains(event.target))menu.open=false;
+  window.EMCIA_I18N.localize(document.body,next);
  });
 });
 /* ---- Toasts (replace native alert) ---- */
