@@ -5,7 +5,8 @@ const fs=require('node:fs');
 const path=require('node:path');
 const fixtures=require('./fixtures.cjs');
 const vm=require('node:vm');
-const html=fs.readFileSync(path.join(__dirname,'../emcia.html'),'utf8');
+const html=fs.readFileSync(path.join(__dirname,'../emcia.html'),'utf8').replace(/<script src="\.\/(emcia-(?:translations|i18n)\.js)"><\/script>/g,
+ (_,file)=>'<script>'+fs.readFileSync(path.join(__dirname,'..',file),'utf8')+'</script>');
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 let op={id:'main',payload:fixtures(),revision:1},fin={id:'main',payload:{e:[{_index:1,discountTeacher:20,discountEmcia:0}]},revision:1};
 let role='director',writes=0,errors=[],alerts=[],failAtomic=false,reminders=[];
@@ -490,6 +491,57 @@ assert.ok(w.eval("scheduleConflict({...db.sch[0],start:'15:00',end:'16:00'},'m1'
    }
    dom.window.close();
   }
+  dom.window.close();
+  op={id:'main',payload:fixtures(),revision:1};
+  op.payload.p=[
+   {id:'locale-1',sid:'s1',gid:'g1',date:'2026-11-14',allocMonth:'2026-11',receiptMonth:'2026-11',receiptNo:'L1',a:50},
+   {id:'locale-2',sid:'s1',gid:'g1',date:'2026-11-14',allocMonth:'2026-11',receiptMonth:'2026-11',receiptNo:'L2',a:50}
+  ];
+  fin={id:'main',revision:1,payload:{oi:[{id:'book',sid:'s1',date:'2026-11-12',month:'2026-11',cat:'الكتب والنسخ',a:30}]}};
+  role='director';dom=createDOM();w=dom.window;d=w.document;
+  const arabic=/\p{Script=Arabic}/u;
+  const assertLocalized=(root,label)=>{
+   assert.ok(root,label);
+   const protectedValues=w.EMCIA_I18N.protectedValues?.()||[];
+   const check=value=>{
+    for(const name of protectedValues)value=value.replaceAll(name,'');
+    assert.ok(!arabic.test(value),label+' still contains '+value.trim());
+   };
+   const visible=el=>!el?.closest('script,style,noscript,[hidden],[style*="display:none"],[data-emcia-arabic]');
+   const walker=d.createTreeWalker(root,w.NodeFilter.SHOW_TEXT);
+   for(let n=walker.nextNode();n;n=walker.nextNode())if(visible(n.parentElement))check(n.data);
+   for(const el of root.querySelectorAll('[aria-label],[placeholder],[title],[alt],[label]')){
+    if(visible(el))for(const attr of ['aria-label','placeholder','title','alt','label'])check(el.getAttribute(attr)||'');
+   }
+  };
+  for(const lang of ['fr','en']){
+   d.querySelector('#authGate [data-language="'+lang+'"]').click();await wait(0);
+   assert.equal(d.documentElement.dir,'ltr');assertLocalized(d.querySelector('#authGate'),lang+' login');
+  }
+  w=await login(dom);
+  const pages=['home','subjects','teachers','students','waiting','groups','enroll','daily','alerts','schedule','attendance','teacheratt','payments','advances','cashbox','shifts','adjustments','teacherpay','expenses','arrears','financeoperations','receiptreview','analysis','studentfile','teacherfile','reportcenter','backup','certification'];
+  const reports={management:['executive','monthly','expenseStatement','receiptAudit','discounts','teacherDetailed'],secretary:['financial'],teacher:['teacher'],student:['studentAccounts','attendance','blankAttendance']};
+  for(const lang of ['fr','en']){
+   w.setLang(lang);w.eval("window.sfSid='s1';window.tfTid='t1';window.pg='g1';");
+   for(const id of pages){w.show(id);await wait(0);assertLocalized(d.getElementById(id),lang+' '+id);}
+   assertLocalized(d.querySelector('body>header'),lang+' header');
+   assertLocalized(d.getElementById('emcia-top-controls'),lang+' account controls');
+   w.show('reportcenter');
+   for(const [category,types] of Object.entries(reports)){
+    w.rcChooseCategory(category);
+    for(const type of types){
+     d.querySelector('#rcType').value=type;w.rcToggleFields();
+     d.querySelector('#rcTeacher').value='t1';d.querySelector('#rcBlankGroup').value='g1';
+     w.rcBuildReport();await wait(0);
+     assertLocalized(d.querySelector('#rcPreview .rc-paper'),lang+' '+type+' report');
+    }
+   }
+  }
+  w.show('expenses');
+  const books=[...d.querySelector('#oc').options].find(option=>option.value==='الكتب');
+  assert.equal(books.textContent,'Books');
+  w.setLang('fr');assert.equal(books.textContent,'Livres');assert.equal(books.value,'الكتب');
+  w.setLang('ar');assert.equal(books.textContent,'الكتب');assert.equal(d.documentElement.dir,'rtl');
   assert.deepEqual(errors,[]);
   console.log('PASS: actual DOM attendance handlers, independent sessions, lesson completion, receipt add/edit, cloud reload, strict dates, duplicate receipts, cash, schedule conflicts, stable IDs, legacy compatibility, atomic conflict rollback, advances, late/partial payments, discount bearers, individual balances, reports, teacher privacy, daily payment reminders/filtering/deduplication, lesson-based monthly settlements, dated study stops, preserved historical arrears, future credits re-enrollment gaps, additional-income direct/batch entry, decimal totals, month edits, deletion, legacy monthly reports, recurring institutional obligations, partial payments, linked existing expenses, calendar edges, versioned terms, financial privacy and accountant/director reload. Mock writes:',writes);
  }finally{dom.window.close()}

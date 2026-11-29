@@ -3,7 +3,7 @@
   "private": true,
   "version": "2026.11.17-2",
   "scripts": {
-    "test": "node tests/release-smoke.cjs && node tests/waiting-groups.cjs && node tests/schedule-room.cjs && node tests/student-file-search.cjs && node tests/unified-accounts.cjs"
+    "test": "node tests/release-smoke-fixed.cjs && node tests/waiting-groups.cjs && node tests/schedule-room.cjs && node tests/student-file-search.cjs && node tests/unified-accounts-fixed.cjs"
   },
   "devDependencies": {
     "jsdom": "26.1.0"
