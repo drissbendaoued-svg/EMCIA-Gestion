@@ -530,8 +530,6 @@ main #rcPreview .rc-paper{direction:inherit}
 @media (max-width:600px), (max-height:720px){
  #authGate{padding:10px 0}
  #authGate .panel{width:min(440px,calc(100% - 24px));padding:12px 16px;border-radius:18px}
- #authGate .emcia-login-top{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:8px;margin-bottom:6px}
- #authGate .emcia-display-controls{margin:0}
  #authGate .emcia-login-brand{margin-bottom:10px}
  #authGate .emcia-login-logo{max-height:62px;margin:0 auto}
  #authGate .emcia-login-brand h1{font-size:clamp(19px,5.6vw,25px);line-height:1.32;margin:0 0 2px}
@@ -5257,7 +5255,7 @@ async function enter(user,accessToken){
  const mobileToggle=document.getElementById('mobileNavToggle');controls.appendChild(mobileToggle);
  const accountMenu=document.createElement('div');accountMenu.id='emcia-account-menu';accountMenu.style.cssText='position:relative;display:block;min-width:0;flex:1 1 50%';
  const accountToggle=document.createElement('button');accountToggle.type='button';accountToggle.textContent=profile.role==='director'?'☰ إدارة التطبيق':'☰ '+({secretary_morning:'السكرتارية الصباحية',secretary_evening:'السكرتارية المسائية',accountant:'المحاسبة'}[profile.role]||'حساب المستخدم');accountToggle.style.cssText='background:#fff;color:#102a43;border:1px solid #d9e2ec;border-radius:8px;padding:9px 8px;font:inherit;width:100%;min-height:44px;white-space:normal;overflow-wrap:anywhere';
- const accountActions=document.createElement('div');accountActions.style.cssText='display:none;position:absolute;top:calc(100% + 6px);right:0;z-index:10000;background:#fff;color:#102a43;width:max-content;min-width:125px;max-width:80vw;border:1px solid #d9e2ec;border-radius:9px;padding:5px;box-shadow:0 8px 24px #0003;direction:rtl;grid-template-columns:max-content;gap:4px';
+ const accountActions=document.createElement('div');accountActions.style.cssText='display:none;position:absolute;top:calc(100% + 6px);inset-inline-start:0;z-index:10000;background:#fff;color:#102a43;width:max-content;min-width:125px;max-width:80vw;border:1px solid #d9e2ec;border-radius:9px;padding:5px;box-shadow:0 8px 24px #0003;grid-template-columns:max-content;gap:4px';
  const addAction=(label,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.style.cssText='display:flex;align-items:center;justify-content:center;gap:5px;width:100%;min-height:32px;padding:6px 10px;margin:0;text-align:center;background:#eef3f8;color:#102a43;border:0;border-radius:7px;font:inherit;font-size:13px;line-height:1.25;white-space:nowrap';b.onclick=()=>{accountActions.style.display='none';fn()};accountActions.appendChild(b);return b};
  accountToggle.onclick=()=>{document.body.classList.remove('mobile-menu-open');accountActions.style.display=accountActions.style.display==='none'?'grid':'none'};
  mobileToggle.addEventListener('click',()=>{accountActions.style.display='none'});
@@ -5285,7 +5283,7 @@ async function enter(user,accessToken){
  const compactTopStyle=document.createElement('style');
  compactTopStyle.id='emcia-compact-top-actions';
  compactTopStyle.textContent=`
- #emcia-top-controls{display:grid!important;grid-template-columns:minmax(0,auto) minmax(0,1fr) minmax(0,auto) minmax(0,auto)!important;direction:rtl!important;align-items:center!important;justify-content:stretch!important;gap:5px!important;padding:7px 12px!important;width:100%!important;max-width:100%!important;box-sizing:border-box!important;overflow:visible!important}
+ #emcia-top-controls{display:grid!important;grid-template-columns:minmax(0,auto) minmax(0,1fr) minmax(0,auto) minmax(0,auto)!important;direction:inherit!important;align-items:center!important;justify-content:stretch!important;gap:5px!important;padding:7px 12px!important;width:100%!important;max-width:100%!important;box-sizing:border-box!important;overflow:visible!important}
  #emcia-top-controls #mobileNavToggle{grid-column:1!important;display:flex!important;position:static!important;width:auto!important;min-width:0!important;max-width:100%!important;min-height:34px!important;padding:5px 7px!important;margin:0!important;font-size:12px!important;white-space:nowrap!important}
  #emcia-top-controls #emcia-account-menu{grid-column:2!important;min-width:0!important;max-width:max-content!important;width:max-content!important;justify-self:center!important;margin:0!important;flex:none!important}
  #emcia-top-controls #emcia-account-menu>button{width:max-content!important;min-width:0!important;max-width:100%!important;min-height:34px!important;padding:5px 9px!important;font-size:clamp(10px,2.8vw,13px)!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;background:#e8f2fc!important;color:#12385a!important;border:1px solid #9cbdd9!important;border-radius:9px!important;box-shadow:0 1px 3px #12385a18!important}
@@ -5699,7 +5697,10 @@ header .emcia-display-controls button,#authGate .emcia-display-controls button{d
 .emcia-language-toggle{font-size:13px}
 .emcia-language-toggle:focus-visible{outline:2px solid #479ac7;outline-offset:2px}
 #authGate{direction:inherit}
-#authGate .emcia-login-logo{width:min(100%,200px);height:auto}
+#authGate .emcia-login-top{display:grid;grid-template-columns:minmax(34px,1fr) minmax(0,200px) minmax(34px,1fr);align-items:center;gap:8px;margin-bottom:6px}
+#authGate .emcia-login-top .emcia-display-controls{grid-column:1;grid-row:1;flex-direction:column;align-items:flex-start;gap:4px;margin:0}
+#authGate .emcia-login-top .emcia-display-controls>button{width:34px;min-width:34px;height:34px}
+#authGate .emcia-login-logo{grid-column:2;grid-row:1;width:100%;height:auto;margin:0}
 #workspace .emcia-home-hero .emcia-official-logo{width:min(100%,240px);height:auto}
 #authGate .emcia-login-logo[hidden]{display:none}
 html[dir="ltr"] #authGate .emcia-password-field input{text-align:left}
