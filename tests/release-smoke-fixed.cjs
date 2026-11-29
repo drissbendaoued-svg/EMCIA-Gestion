@@ -16,9 +16,10 @@ for(const alias of ['index.html','EMCIA_Integrated_Release_Candidate.html','EMCI
  assert.equal(target.pathname,'/emcia.html');assert.equal(target.searchParams.get('v'),'2026.11.17.2');assert.equal(target.searchParams.get('request'),'example');assert.equal(target.hash,'#access_token=test&type=recovery');
 }
 
-function createDOM(){
+function createDOM(initialLanguage){
  const vc=new VirtualConsole();vc.on('jsdomError',e=>errors.push(e.message));
  const dom=new JSDOM(html,{url:'https://emcia.invalid/emcia.html',runScripts:'dangerously',pretendToBeVisual:true,virtualConsole:vc,beforeParse(w){
+  if(initialLanguage)w.localStorage.setItem('emcia_lang',initialLanguage);
   const RuntimeDate=w.Date;w.Date=class extends RuntimeDate{constructor(...args){super(...(args.length?args:['2026-11-14T12:00:00Z']))}static now(){return new RuntimeDate('2026-11-14T12:00:00Z').getTime()}};
   w.matchMedia=()=>({matches:false,addEventListener(){},removeEventListener(){}});w.confirm=()=>true;w.alert=x=>alerts.push(x);w.prompt=()=>null;
   w.fetch=async(url,options={})=>{
@@ -514,11 +515,30 @@ assert.ok(w.eval("scheduleConflict({...db.sch[0],start:'15:00',end:'16:00'},'m1'
     if(visible(el))for(const attr of ['aria-label','placeholder','title','alt','label'])check(el.getAttribute(attr)||'');
    }
   };
-  for(const lang of ['fr','en']){
-   d.querySelector('#authGate [data-language="'+lang+'"]').click();await wait(0);
-   assert.equal(d.documentElement.dir,'ltr');assertLocalized(d.querySelector('#authGate'),lang+' login');
+  const controls=()=>[...d.querySelectorAll('[data-cycle-language]')];
+  const assertLanguage=(lang,symbol,dir)=>{
+   assert.equal(d.documentElement.lang,lang);
+   assert.equal(d.documentElement.dir,dir);
+   assert.deepEqual(controls().map(button=>button.textContent),[symbol,symbol]);
+  };
+  assertLanguage('ar','ع','rtl');
+  for(const [lang,symbol] of [['fr','Fr'],['en','Eng']]){
+   controls()[0].click();await wait(0);
+   assertLanguage(lang,symbol,'ltr');
+   assert.equal(w.localStorage.getItem('emcia_lang'),lang);
+   assertLocalized(d.querySelector('#authGate'),lang+' login');
   }
+  assert.equal(w.EMCIA_I18N.translate('العربية','fr'),'Arabe');
+  assert.equal(w.EMCIA_I18N.translate('العربية','en'),'Arabic');
+  const reopened=createDOM(w.localStorage.getItem('emcia_lang'));
+  assert.equal(reopened.window.document.documentElement.lang,'en');
+  assert.equal(reopened.window.document.querySelector('[data-cycle-language]').textContent,'Eng');
+  reopened.window.close();
   w=await login(dom);
+  for(const [lang,symbol,dir] of [['ar','ع','rtl'],['fr','Fr','ltr'],['en','Eng','ltr']]){
+   controls()[1].click();await wait(0);
+   assertLanguage(lang,symbol,dir);
+  }
   const pages=['home','subjects','teachers','students','waiting','groups','enroll','daily','alerts','schedule','attendance','teacheratt','payments','advances','cashbox','shifts','adjustments','teacherpay','expenses','arrears','financeoperations','receiptreview','analysis','studentfile','teacherfile','reportcenter','backup','certification'];
   const reports={management:['executive','monthly','expenseStatement','receiptAudit','discounts','teacherDetailed'],secretary:['financial'],teacher:['teacher'],student:['studentAccounts','attendance','blankAttendance']};
   for(const lang of ['fr','en']){
