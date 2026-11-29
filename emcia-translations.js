@@ -736,7 +736,7 @@ window.EMCIA_TRANSLATIONS = [
   ["الطلبات النشطة","Demandes actives","Active requests"],
   ["الطلبات النشطة فقط","Demandes actives uniquement","Active requests only"],
   ["العدد المستهدف لفتح الفوج","Effectif cible pour l’ouverture du groupe","Target size for opening the group"],
-  ["العربية","Jamahiriya arabe libyenne","Arab Jamahiriya"],
+  ["العربية","Arabe","Arabic"],
   ["العربية / Français","Arabe / Français","Arabic / French"],
   ["العربية + Français","Arabe + Français","Arabic + French"],
   ["العربية والفرنسية","Arabe et français","Arabic and French"],

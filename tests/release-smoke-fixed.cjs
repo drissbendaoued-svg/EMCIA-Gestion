@@ -514,11 +514,25 @@ assert.ok(w.eval("scheduleConflict({...db.sch[0],start:'15:00',end:'16:00'},'m1'
     if(visible(el))for(const attr of ['aria-label','placeholder','title','alt','label'])check(el.getAttribute(attr)||'');
    }
   };
-  for(const lang of ['fr','en']){
-   d.querySelector('#authGate [data-language="'+lang+'"]').click();await wait(0);
-   assert.equal(d.documentElement.dir,'ltr');assertLocalized(d.querySelector('#authGate'),lang+' login');
+  const loginLanguage=d.querySelector('#authGate [data-toggle-language]');
+  const headerLanguage=d.querySelector('body>header [data-toggle-language]');
+  const languageCycle=[['fr','Fr','ltr'],['en','Eng','ltr'],['ar','ع','rtl']];
+  assert.equal(loginLanguage.textContent,'ع');
+  for(const [lang,symbol,dir] of languageCycle){
+   loginLanguage.click();await wait(0);
+   assert.equal(d.documentElement.lang,lang);
+   assert.equal(d.documentElement.dir,dir);
+   assert.equal(w.localStorage.getItem('emcia_lang'),lang);
+   assert.equal(loginLanguage.textContent,symbol);
+   assert.equal(headerLanguage.textContent,symbol);
+   if(lang!=='ar')assertLocalized(d.querySelector('#authGate'),lang+' login');
   }
+  assert.equal(w.EMCIA_I18N.translate('العربية','fr'),'Arabe');
+  assert.equal(w.EMCIA_I18N.translate('العربية','en'),'Arabic');
   w=await login(dom);
+  headerLanguage.click();
+  assert.equal(d.documentElement.lang,'fr');
+  assert.equal(loginLanguage.textContent,'Fr');
   const pages=['home','subjects','teachers','students','waiting','groups','enroll','daily','alerts','schedule','attendance','teacheratt','payments','advances','cashbox','shifts','adjustments','teacherpay','expenses','arrears','financeoperations','receiptreview','analysis','studentfile','teacherfile','reportcenter','backup','certification'];
   const reports={management:['executive','monthly','expenseStatement','receiptAudit','discounts','teacherDetailed'],secretary:['financial'],teacher:['teacher'],student:['studentAccounts','attendance','blankAttendance']};
   for(const lang of ['fr','en']){
