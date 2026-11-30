@@ -2844,10 +2844,11 @@ function emciaSessionBalance(sid,gid,asOf=today()){
 function emciaAccountRows(month="",options={}){
  // Refresh legacy receipt shares in memory before producing the statement.
  emciaRepricePayments(db,emciaPaymentSplitCore);
- const end=month?month+"-31":today(),cutoff=end<today()?end:today();
+ const asOf=options.arrearsAsOf||today(),end=month?month+"-31":asOf,cutoff=end<asOf?end:asOf;
  const inPeriod=m=>m>=EMCIA_ACCOUNTING_START_MONTH&&(!month||options.through?m<=(month||nowMonth()):m===month);
  const cashPeriod=d=>!!d&&d<=cutoff&&inPeriod(d.slice(0,7));
- const ledger=emciaSessionLedger(cutoff),map=new Map();
+ const paymentCutoff=options.arrearsAsOf?asOf:cutoff;
+ const ledger=emciaSessionLedger(paymentCutoff),map=new Map();
  const get=(sid,gid,mode)=>{
   const key=JSON.stringify([sid,gid,mode]);
   if(!map.has(key))map.set(key,{sid,gid,mode,ids:[],due:0,paid:0,cash:0,debt:0,credit:0,teacher:0,emcia:0,teacherDiscount:0,lessons:0,details:[]});
@@ -2865,7 +2866,7 @@ function emciaAccountRows(month="",options={}){
  db.p.forEach(p=>{
   const sid=p.sid||by(db.e,p.eid)?.sid,gid=p.gid||by(db.e,p.eid)?.gid;
   if(!eligible(sid,gid))return;
-  if((p.date||"")>cutoff)return;
+  if((p.date||"")>paymentCutoff)return;
   const r=get(sid,gid,"monthly"),factor=p.netAfterRefund==null?1:(+p.a>0?Math.max(0,+p.netAfterRefund)/+p.a:0);
   if(cashPeriod(p.date))r.cash+=Number(p.netAfterRefund??p.a)||0;
   const allocations=paymentAllocations(p);
@@ -2904,9 +2905,16 @@ function emciaAccountsHTML(month="",options={}){
  const enrollmentDate=r=>db.e.filter(e=>e.sid===r.sid&&e.gid===r.gid&&(e.billingMode==="session"?"session":"monthly")===r.mode&&e.start).map(e=>e.start).sort()[0]||"—";
  return '<div class="card emcia-unified-accounts"><style>.emcia-unified-accounts table{border-collapse:collapse;width:100%}.emcia-unified-accounts th,.emcia-unified-accounts td{border:1px solid #d9dee4!important}.emcia-unified-accounts td:nth-child(n+5),.emcia-unified-accounts tr:last-child th:not(:first-child){background:#f6f7f8!important;text-align:center;font-variant-numeric:tabular-nums}.emcia-unified-accounts th{background:#edf0f3!important;line-height:1.25;vertical-align:middle;text-align:center;white-space:normal!important}.emcia-unified-accounts td{padding:4px 3px!important}@media print{.emcia-unified-accounts>div{overflow:visible!important}.emcia-unified-accounts th,.emcia-unified-accounts td{font-size:9.5px!important;padding:4px 2px!important}.emcia-unified-accounts table{width:100%!important;table-layout:auto!important}.emcia-unified-accounts th{white-space:normal!important}.emcia-unified-accounts td:nth-child(n+5){white-space:nowrap!important}}</style><h3>أداء المتعلمين'+(month?' — '+esc(month):'')+'</h3><p class="muted">المستحق حسب شهر الدراسة، والمخصص له من الأداءات حتى تاريخ الكشف. المقبوض حسب تاريخ الأداء ويُحتسب مرة واحدة. الرصيد المسبق لا يمحو ديناً في فوج آخر. حصة الأستاذ والمؤسسة عن الأداء الشهري تُنسب لشهر الاستحقاق المحفوظ، وعن الحصص تُثبت بعد إنجاز الحصة وتحصيل مقابلها.</p><div style="overflow-x:auto"><table><tr><th>المتعلم</th><th>تاريخ<br>التسجيل</th><th>الفوج</th><th>نظام<br>الأداء</th><th>المستحق</th><th>المخصص<br>للدراسة</th><th>المقبوض<br>في الفترة</th><th>المتبقي</th><th>الرصيد المسبق<br>/ الزائد</th>'+(privateShares?'<th>مستحق<br>الأستاذ</th><th>حصة<br>EMCIA</th>':'')+'</tr>'+rows.map(r=>'<tr data-billing-mode="'+r.mode+'"><td>'+esc(name(db.s,r.sid))+'</td><td>'+esc(enrollmentDate(r))+'</td><td>'+esc(by(db.g,r.gid)?.n||"—")+'</td><td>'+emciaAccountMode(r.mode)+'</td>'+[r.due,r.paid,r.cash,r.debt,r.credit].map(n=>'<td>'+accountNumber(n)+'</td>').join("")+(privateShares?'<td>'+accountNumber(r.teacher)+'</td><td>'+accountNumber(r.emcia)+'</td>':'')+'</tr>').join("")+'<tr><th colspan="4">المجموع</th>'+[t.due,t.paid,t.cash,t.debt,t.credit].map(n=>'<th>'+accountNumber(n)+'</th>').join("")+(privateShares?'<th>'+accountNumber(t.teacher)+'</th><th>'+accountNumber(t.emcia)+'</th>':'')+'</tr></table></div></div>';
 }
+function emciaArrearsMonth(month="",current=emciaLocalDay().slice(0,7)){
+ return /^\d{4}-(0[1-9]|1[0-2])$/.test(month)&&month<current?month:current;
+}
+function emciaArrearsAccounts(month,options={}){
+ const asOf=emciaLocalDay();
+ return emciaAccountRows(emciaArrearsMonth(month,asOf.slice(0,7)),{...options,through:true,arrearsAsOf:asOf});
+}
 function emciaAccountDebtLines(e,m){
  const mode=e.billingMode==="session"?"session":"monthly";
- return emciaAccountRows(m,{sid:e.sid,gid:e.gid,through:true}).filter(r=>r.mode===mode).flatMap(r=>r.details.filter(x=>x.rem>0).map(x=>({mm:x.mm,due:x.due,paid:x.paid,rem:x.rem})));
+ return emciaArrearsAccounts(m,{sid:e.sid,gid:e.gid}).filter(r=>r.mode===mode).flatMap(r=>r.details.filter(x=>x.rem>0).map(x=>({mm:x.mm,due:x.due,paid:x.paid,rem:x.rem})));
 }
 function emciaStudentReceiptsHTML(sid,extras){
  const sessionPurposes=new Map();
@@ -3801,6 +3809,7 @@ function rcBuildReport(){
    let rows=db.g.filter(g=>g.active!==false).map(g=>{let a=emciaAttendanceRecords().filter(x=>x.gid===g.id&&x.date.slice(0,7)===m);return[esc(g.n),a.filter(x=>x.status==="present").length,a.filter(x=>x.status==="absent").length,a.filter(x=>x.status==="late").length,a.filter(x=>x.status==="excused").length]});
    rcSetReport("تقرير الحضور والغياب — "+emciaReportMonthLabel(m),emciaAttendanceSummaryHTML(rows,m))
  } else if(type==="arrears"){
+   m=emciaArrearsMonth(m);
    rcSetReport("تقرير المتأخرات — إلى "+emciaReportMonthLabel(m),emciaSecretaryArrearsHTML(m));
  } else if(type==="financial"){
    rcSetReport("التقرير المالي للسكرتارية — "+emciaReportMonthLabel(m),emciaSecretaryFinancialHTML(m));
@@ -3818,7 +3827,7 @@ function emciaAttendanceSummaryHTML(rows,m){
 }
 function emciaSecretaryArrearsHTML(m){
  const num=n=>Number(n||0).toLocaleString(LANG==="en"?"en-GB":"fr-MA",{minimumFractionDigits:2,maximumFractionDigits:2});
- const rows=emciaAccountRows(m,{through:true}).flatMap(r=>r.details.filter(d=>d.mm<=m&&d.rem>0.009).map(d=>({
+ const rows=emciaArrearsAccounts(m).flatMap(r=>r.details.filter(d=>d.rem>0.009).map(d=>({
   sid:r.sid,gid:r.gid,mode:r.mode,month:d.mm,due:d.due,paid:d.paid,rem:d.rem,
   teacher:objName(by(db.t,by(db.g,r.gid)?.tid))||"—",group:by(db.g,r.gid)?.n||"—"
  })));
@@ -3835,7 +3844,7 @@ function emciaSecretaryArrearsHTML(m){
   return grouped+'<tr class="subtotal"><th colspan="2">مجموع '+esc(t)+'</th><th class="num">'+new Set(list.map(r=>r.sid)).size+'</th><th class="num">'+num(sum.due)+'</th><th class="num">'+num(sum.paid)+'</th><th class="num">'+num(sum.rem)+'</th></tr>';
  }).join("");
  return '<div class="emcia-secretary-arrears"><style>.emcia-secretary-arrears table{width:100%;border-collapse:collapse}.emcia-secretary-arrears th,.emcia-secretary-arrears td{border:1px solid #d9dee4!important;padding:4px 3px!important;font-size:10px}.emcia-secretary-arrears th{background:#edf0f3!important;text-align:center;line-height:1.3}.emcia-secretary-arrears .num{background:#f7f8f9!important;text-align:center;font-variant-numeric:tabular-nums}.emcia-secretary-arrears .subtotal th,.emcia-secretary-arrears .total th{background:#e9edf1!important}.emcia-secretary-arrears tr{break-inside:avoid}@media print{.emcia-secretary-arrears th,.emcia-secretary-arrears td{font-size:9.5px!important;padding:3px 2px!important}}</style>'+
- '<p class="muted">متأخرات واجبات الدراسة حتى نهاية الشهر المختار، ابتداءً من نونبر 2026. تظهر فقط الأشهر ذات المبالغ المتبقية، دون بيانات أجور الأساتذة أو ميزانية المؤسسة.</p>'+
+ '<p class="muted">متأخرات واجبات الدراسة إلى غاية الشهر المعروض، مع احتساب التسويات المقبوضة حتى اليوم، ابتداءً من نونبر 2026. تظهر فقط الأشهر ذات المبالغ المتبقية، دون بيانات أجور الأساتذة أو ميزانية المؤسسة.</p>'+
  '<table><tr><th>المتعلمون<br>المعنيون</th><th>الأفواج<br>المعنية</th><th>حالات التأخر<br>حسب الشهر والفوج</th><th>إجمالي<br>المتبقي</th></tr><tr><td class="num">'+people.size+'</td><td class="num">'+groups.size+'</td><td class="num">'+rows.length+'</td><td class="num">'+num(all.rem)+'</td></tr></table>'+
  '<h3>تفاصيل المتأخرات حسب المتعلم والشهر</h3><table><thead><tr><th>اسم<br>المتعلم</th><th>اسم<br>الأستاذ</th><th>الفوج</th><th>شهر<br>الاستحقاق</th><th>نظام<br>الأداء</th><th>الواجب<br>المستحق</th><th>المبلغ<br>المؤدى</th><th>المبلغ<br>المتبقي</th></tr></thead><tbody>'+(rows.map(display).join("")||'<tr><td colspan="8">لا توجد متأخرات مسجلة إلى نهاية الشهر المختار.</td></tr>')+'<tr class="total"><th colspan="5">المجموع العام</th><th class="num">'+num(all.due)+'</th><th class="num">'+num(all.paid)+'</th><th class="num">'+num(all.rem)+'</th></tr></tbody></table>'+
  '<h3>ملخص المتأخرات حسب الأستاذ والفوج</h3><table><thead><tr><th>اسم<br>الأستاذ</th><th>الفوج</th><th>عدد<br>المتعلمين</th><th>الواجبات<br>المستحقة</th><th>المبالغ<br>المؤداة</th><th>المبالغ<br>المتبقية</th></tr></thead><tbody>'+(teachers||'<tr><td colspan="6">لا توجد متأخرات.</td></tr>')+'<tr class="total"><th colspan="2">المجموع العام</th><th class="num">'+people.size+'</th><th class="num">'+num(all.due)+'</th><th class="num">'+num(all.paid)+'</th><th class="num">'+num(all.rem)+'</th></tr></tbody></table>'+
@@ -4404,17 +4413,7 @@ function monthRange(start,end){
 }
 // Read-only administrative alerts reuse the same dues/payment rules as arrears().
 function emciaPendingAlertCount(){
- const month=nowMonth();let count=0;
- db.e.filter(e=>emciaBillingHistory(e)&&e.start&&e.start.slice(0,7)<=month).forEach(e=>{
-  if(!by(db.s,e.sid)||!by(db.g,e.gid))return;
-  const pending=monthRange(e.start,month).some(mm=>{
-   const due=dueForEnrollmentMonth(e,mm);
-   const paid=emciaMonthlyPaid(e.sid,e.gid,mm);
-   return due-paid>0.001;
-  });
-  if(pending)count++;
- });
- return count;
+ return emciaArrearsAccounts().filter(r=>r.mode==="monthly"&&r.debt>0&&by(db.s,r.sid)&&by(db.g,r.gid)).length;
 }
 window.emciaUpdateAlertCounter=function(){
  const badge=document.getElementById('emcia-alert-count');
@@ -4497,7 +4496,7 @@ function emciaAdministrativeAlerts(){
  const intro=document.createElement('p');intro.textContent='متابعة الواجبات المتبقية ومراجعة تنبيهات الأداء.';
  const filters=document.createElement('div');filters.style.cssText='display:flex;flex-wrap:wrap;align-items:end;gap:8px;margin:12px 0';
  const monthLabel=document.createElement('label');monthLabel.textContent='الشهر';monthLabel.style.cssText='display:flex;flex-direction:column;gap:4px;font-size:13px';
- const monthInput=document.createElement('input');monthInput.type='month';monthInput.value=nowMonth();monthInput.max=nowMonth();monthLabel.appendChild(monthInput);
+ const monthInput=document.createElement('input');monthInput.type='month';monthInput.value=emciaArrearsMonth();monthInput.max=monthInput.value;monthLabel.appendChild(monthInput);
  const typeLabel=document.createElement('label');typeLabel.textContent='نوع التنبيه';typeLabel.style.cssText='display:flex;flex-direction:column;gap:4px;font-size:13px';
  const typeSelect=document.createElement('select');
  [['all','جميع الحالات'],['unpaid','غير مؤدى'],['partial','أداء جزئي'],['old','متأخرات الأشهر السابقة']].forEach(([value,label])=>{const opt=document.createElement('option');opt.value=value;opt.textContent=label;typeSelect.appendChild(opt)});
@@ -4523,9 +4522,9 @@ function emciaAdministrativeAlerts(){
  }
  const institutional=document.createElement('details');institutional.className='card';institutional.innerHTML='<summary><strong>التنبيهات والالتزامات الإدارية</strong></summary>'+(emciaCanViewManagement()?emciaObligationAlertsHTML():'<p class="muted">التنبيهات المالية الخاصة بالالتزامات متاحة للمدير والمحاسب فقط.</p>');if(emciaCanViewManagement())panel.appendChild(institutional);
  function renderAlerts(){
-  const selected=monthInput.value, current=nowMonth(),items=[];
+  const selected=monthInput.value, current=emciaArrearsMonth(),items=[];
   // Reuse the same reconciled ledger as Arrears, rather than calculating alerts separately.
-  const accounts=emciaAccountRows(current,{through:true});
+  const accounts=emciaArrearsAccounts(current);
   accounts.forEach(account=>{
    const student=by(db.s,account.sid),group=by(db.g,account.gid);
    if(!student||!group)return;
@@ -4560,8 +4559,9 @@ function emciaAdministrativeAlerts(){
  renderAlerts();
 }
 function arrears(resultsOnly=false){
- let m=window.arm||nowMonth(), q=(window.arq||"").trim().toLowerCase(), rows=[], arSubject=window.arSubject||"",arLevel=window.arLevel||"",arGroup=window.arGroup||"";
- emciaAccountRows(m,{through:true}).forEach(account=>{
+ const current=emciaArrearsMonth(),m=emciaArrearsMonth(window.arm,current);
+ let q=(window.arq||"").trim().toLowerCase(), rows=[], arSubject=window.arSubject||"",arLevel=window.arLevel||"",arGroup=window.arGroup||"";
+ emciaArrearsAccounts(m).forEach(account=>{
    const e=by(db.e,account.ids[0])||{id:"",sid:account.sid,gid:account.gid,billingMode:account.mode},s=by(db.s,account.sid),g=by(db.g,account.gid),t=g?by(db.t,g.tid):null;
    if(!s||!g)return;if(arSubject&&g.subject!==arSubject)return;if(arLevel&&!(g.level||"").toLocaleLowerCase().includes(arLevel.toLocaleLowerCase()))return;if(arGroup&&g.id!==arGroup)return;
    const search=(objName(s)+" "+(s.ph||"")+" "+(s.parent||"")+" "+g.n+" "+objName(t)).toLowerCase();if(q&&!search.includes(q))return;
@@ -4571,7 +4571,7 @@ function arrears(resultsOnly=false){
  });
  rows.sort((a,b)=>b.debt-a.debt);
  let total=rows.reduce((z,r)=>z+r.debt,0), debtors=rows, affectedGroups=new Set(rows.map(r=>r.g.id)).size;
- const html=`<div class="card"><h3>متابعة المتأخرات والواجبات</h3><div class="row"><div><label>المتابعة إلى غاية شهر</label><input type="month" value="${m}" onchange="window.arm=this.value;arrears()"></div><div><label>المادة</label><select onchange="window.arSubject=this.value;arrears()"><option value="">— كل المواد —</option>${[...new Set(db.g.map(g=>g.subject).filter(Boolean))].map(n=>`<option value="${esc(n)}" ${arSubject===n?"selected":""}>${esc(n)}</option>`).join("")}</select></div><div><label>المستوى</label><input value="${esc(arLevel)}" placeholder="المستوى / التخصص" onchange="window.arLevel=this.value;arrears()"></div><div><label>الفوج</label><select onchange="window.arGroup=this.value;arrears()"><option value="">— كل الأفواج —</option>${db.g.filter(g=>!arSubject||g.subject===arSubject).map(g=>`<option value="${g.id}" ${arGroup===g.id?"selected":""}>${esc(groupCompactName(g))}</option>`).join("")}</select></div><div><label>بحث بالاسم أو الهاتف أو الفوج</label><input value="${esc(window.arq||"")}" placeholder="اسم المتعلم / الهاتف / الفوج" oninput="window.arq=this.value;arrears(true)"></div></div></div>
+ const html=`<div class="card"><h3>متابعة المتأخرات والواجبات</h3><div class="row"><div><label>المتابعة إلى غاية شهر</label><input type="month" value="${m}" max="${current}" onchange="window.arm=emciaArrearsMonth(this.value);arrears()"></div><div><label>المادة</label><select onchange="window.arSubject=this.value;arrears()"><option value="">— كل المواد —</option>${[...new Set(db.g.map(g=>g.subject).filter(Boolean))].map(n=>`<option value="${esc(n)}" ${arSubject===n?"selected":""}>${esc(n)}</option>`).join("")}</select></div><div><label>المستوى</label><input value="${esc(arLevel)}" placeholder="المستوى / التخصص" onchange="window.arLevel=this.value;arrears()"></div><div><label>الفوج</label><select onchange="window.arGroup=this.value;arrears()"><option value="">— كل الأفواج —</option>${db.g.filter(g=>!arSubject||g.subject===arSubject).map(g=>`<option value="${g.id}" ${arGroup===g.id?"selected":""}>${esc(groupCompactName(g))}</option>`).join("")}</select></div><div><label>بحث بالاسم أو الهاتف أو الفوج</label><input value="${esc(window.arq||"")}" placeholder="اسم المتعلم / الهاتف / الفوج" oninput="window.arq=this.value;arrears(true)"></div></div></div>
  <div class="grid arrears-kpi-strip"><div class="card"><div class="muted">المتعلمون المتأخرون</div><div class="kpi">${new Set(debtors.map(r=>r.s.id)).size}</div></div><div class="card"><div class="muted">إجمالي المبالغ المتبقية</div><div class="kpi">${money(total)}</div></div><div class="card"><div class="muted">أفواج بها متأخرات</div><div class="kpi">${affectedGroups}</div></div></div>
  <div class="card"><h3>لائحة المتابعة</h3><table><tr><th>المتعلم</th><th>الهاتف</th><th>الفوج</th><th>الأستاذ</th><th>نظام الأداء</th><th>أشهر غير مؤداة</th><th>أشهر مؤداة جزئياً</th><th>المتبقي</th><th>تفاصيل</th></tr>${rows.map((r,i)=>`<tr><td>${esc(objName(r.s))}</td><td>${esc(r.s.parent||r.s.ph||"—")}</td><td>${esc(r.g.n)}</td><td>${esc(objName(r.t))}</td><td>${emciaAccountMode(r.mode)}</td><td>${r.lateMonths.length?esc(r.lateMonths.join("، ")):"—"}</td><td>${r.partialMonths.length?esc(r.partialMonths.join("، ")):"—"}</td><td><b>${money(r.debt)}</b></td><td><button onclick="showDebt('${r.e.id}')">عرض</button> <button onclick="parentReminder('${r.e.id}')">تذكير</button></td></tr>`).join("")}</table></div>
  <div class="card"><p class="muted">يُحسب المتبقي لكل شهر من: الاستحقاق − مجموع الأداءات المخصصة لذلك الشهر. لذلك يظهر الأداء الجزئي منفصلاً عن الشهر غير المؤدى كلياً. زر <b>تذكير</b> ينشئ رسالة قابلة للتعديل والنسخ، ويمكن فتحها في WhatsApp إذا كان رقم الهاتف مسجلاً.</p></div>`;
@@ -4590,7 +4590,7 @@ function arrears(resultsOnly=false){
 
 function reminderText(eid){
  let e=by(db.e,eid),s=e?by(db.s,e.sid):null,g=e?by(db.g,e.gid):null;if(!e||!s||!g)return "";
- let m=window.arm||nowMonth(), lines=emciaAccountDebtLines(e,m);
+ let m=emciaArrearsMonth(window.arm), lines=emciaAccountDebtLines(e,m);
  let total=lines.reduce((z,x)=>z+x.rem,0), months=lines.map(x=>x.mm).join("، ");
  if(!total)return `السلام عليكم، نحيطكم علماً أن وضعية أداء المتعلم(ة) ${objName(s)} منتظمة إلى غاية ${m}. شكراً لتعاونكم.\nإدارة EMCIA`;
  return `السلام عليكم،\nنذكركم بكل احترام بأن بذمة المتعلم(ة) ${objName(s)} واجبات دراسية غير مسواة تخص: ${months}.\nالمبلغ المتبقي الإجمالي: ${money(total)}.\nالمرجو تسوية الوضعية لدى إدارة EMCIA، وشكراً لتعاونكم.\nإدارة EMCIA`;
@@ -4615,7 +4615,7 @@ function openWhatsApp(phone){
 
 function showDebt(eid){
  let e=by(db.e,eid),s=e?by(db.s,e.sid):null,g=e?by(db.g,e.gid):null;if(!e||!s||!g)return;
- let m=window.arm||nowMonth(), lines=emciaAccountDebtLines(e,m);
+ let m=emciaArrearsMonth(window.arm), lines=emciaAccountDebtLines(e,m);
  let body=lines.length?lines.map(x=>`${x.mm}: المستحق ${money(x.due)} | المؤدى ${money(x.paid)} | المتبقي ${money(x.rem)}`).join("\n"):"لا توجد متأخرات مسجلة.";
  alert(`${objName(s)} — ${g.n}\n\n${body}`)
 }
