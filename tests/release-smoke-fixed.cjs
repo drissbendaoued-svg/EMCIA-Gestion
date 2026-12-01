@@ -407,6 +407,26 @@ assert.ok(w.eval("scheduleConflict({...db.sch[0],start:'15:00',end:'16:00'},'m1'
    assert.equal(w.eval("dueForEnrollmentMonth(db.e[0],'2026-11')"),400);
    dom.window.close();
   }
+  // A carried adjustment keeps one receipt and recognizes each allocation in its study month.
+  data=make();data.g[0].f=1500;
+  data.p=[{id:'carry-receipt',sid:'s1',gid:'g1',date:'2026-11-12',receiptNo:'C1',type:'payment',allocMonth:'2026-11',a:1500}];
+  op={id:'main',revision:1,payload:data};fin={id:'main',revision:1,payload:{}};
+  role='director';dom=createDOM();w=await login(dom);d=w.document;
+  w.eval("Object.assign(window,{adjGid:'g1',adjSid:'s1',adjMonth:'2026-11',adjPid:'carry-receipt'});show('adjustments')");
+  d.querySelector('#adjDays').value='14';
+  d.querySelector('#adjDisposition').value='carry';
+  w.saveExceptionalAdjustment();await saved(w);
+  assert.equal(op.payload.p.length,1);
+  assert.equal(op.payload.p[0].a,1500);
+  assert.equal(op.payload.p[0].netAfterRefund,1500);
+  assert.deepEqual(op.payload.p[0].allocations.map(({month,amount})=>({month,amount})),[{month:'2026-11',amount:750},{month:'2026-12',amount:750}]);
+  assert.equal(fin.payload.adj[0].approvedDue,750);
+  assert.equal(fin.payload.adj[0].refund,0);
+  assert.equal(w.eval("emciaAccountRows('2026-11',{sid:'s1',gid:'g1'})[0].debt"),0);
+  assert.equal(w.eval("emciaAccountRows('2026-12',{sid:'s1',gid:'g1'})[0].debt"),750);
+  w.eval("show('advances')");
+  assert.ok(d.querySelector('#advstatement').textContent.includes('750.00'));
+  dom.window.close();
   // Review decisions persist by the exact receipt set and leave both payment ledgers intact.
   const duplicateData=fixtures();
   const receipt={sid:'s1',gid:'g1',a:200,date:'2026-11-14'};

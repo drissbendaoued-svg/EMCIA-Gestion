@@ -1,5 +1,15 @@
 // Arabic source text followed by French and English interface translations.
 window.EMCIA_TRANSLATIONS = [
+  ["تاريخ التسوية", "Date de régularisation", "Adjustment date"],
+  ["مصير الفرق", "Traitement du solde", "Balance treatment"],
+  ["إرجاع المبلغ", "Rembourser le montant", "Refund the amount"],
+  ["ترحيل الفرق كتسبيق", "Reporter le solde en avance", "Carry the balance forward as an advance"],
+  ["اعتماد التسوية", "Valider la régularisation", "Approve adjustment"],
+  ["التسبيق المرحّل", "Avance reportée", "Carried-forward advance"],
+  ["المبلغ المرحّل كتسبيق", "Montant reporté en avance", "Amount carried forward as an advance"],
+  ["المبلغ المخصص لشهر التسوية", "Montant affecté au mois régularisé", "Amount allocated to the adjusted month"],
+  ["ولا يمكن تعديل توزيع أداء هذا الشهر.", "La répartition des paiements de ce mois est verrouillée.", "Payment allocation for this month is locked."],
+
   ["— احتفظ بنسخة محلية","Conservez une copie locale","Keep a local copy"],
   ["— اختر —","— Sélectionner —","— Choose —"],
   ["— اختر أستاذاً —","— Choisir un enseignant —","— Select a teacher —"],
