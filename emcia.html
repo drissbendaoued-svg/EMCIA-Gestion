@@ -2672,6 +2672,13 @@ function emciaMonthlyRecognizedParts(p,m){
  const amount=Number(p.a)||0;
  if(!(amount>0)||!m)return {teacher:0,emcia:0,discountTeacher:0};
  const factor=p.netAfterRefund==null?1:Math.max(0,Number(p.netAfterRefund)||0)/amount;
+ if(p.adjustmentId&&p.allocations?.some(x=>x.teacher!=null)){
+  return p.allocations.filter(x=>x.month===m).reduce((sum,x)=>({
+   teacher:sum.teacher+(+x.teacher||0)*factor,
+   emcia:sum.emcia+(+x.emcia||0)*factor,
+   discountTeacher:sum.discountTeacher+(+x.discountTeacher||0)*factor
+  }),{teacher:0,emcia:0,discountTeacher:0});
+ }
  const allocated=paymentAllocations(p).filter(x=>x.month===m).reduce((n,x)=>n+(Number(x.amount)||0),0);
  const share=Math.max(0,allocated)/amount*factor;
  return {teacher:teacherDueOf(p)*share,emcia:(Number(p.e)||0)*share,discountTeacher:(Number(p.discountTeacher)||0)*share};
@@ -3220,49 +3227,69 @@ function adjustments(){
  let existing=p?adjustmentForPayment(p.id):null,settled=tid?adjustmentTeacherPaid(tid,m):false;
  let baseDue=p?adjustmentReferenceDue(p,g,m,existing):0;
  let days=existing?+existing.countedDays||0:28;
- let approved=baseDue*(Math.max(0,Math.min(28,days))/28);
- let refund=p?Math.max(0,(+p.a||0)-approved):0;
+ const carryMonth=monthShift(m,1);
  $("#adjustments").innerHTML=`<div class="card"><h3>التسوية الاستثنائية للواجب</h3><p class="muted">الغياب لا يخفض الواجب تلقائياً. تستعمل هذه التسوية فقط بعد قبول الإدارة لسبب التوقف. الحساب يعتمد شهراً مالياً من 28 يوماً، والقرار النهائي للمدة المعتمدة يبقى للإدارة.</p>
  <div class="row"><div><label>الفوج</label><select onchange="window.adjGid=this.value;window.adjSid='';window.adjPid='';adjustments()"><option value="">— اختر فوجاً —</option>${groups.map(x=>`<option value="${x.id}" ${x.id===gid?"selected":""}>${esc(groupCompactName(x))}</option>`).join("")}</select></div>
  <div><label>المتعلم</label><select onchange="window.adjSid=this.value;window.adjPid='';adjustments()"><option value="">— اختر متعلماً —</option>${students.map(x=>`<option value="${x.id}" ${x.id===sid?"selected":""}>${esc(objName(x))}</option>`).join("")}</select></div>
  <div><label>الشهر</label><input type="month" value="${m}" onchange="window.adjMonth=this.value;window.adjPid='';adjustments()"></div>
  <div><label>الأداء المراد تسويته</label><select onchange="window.adjPid=this.value;adjustments()"><option value="">— اختر الأداء —</option>${payments.map(x=>`<option value="${x.id}" ${x.id===pid?"selected":""}>${esc(x.date)} — ${money(x.a)}</option>`).join("")}</select></div></div></div>
  ${gid&&sid?`<div class="grid"><div class="card"><div class="muted">آخر حضور/مشاركة مسجلة</div><div class="kpi" style="font-size:18px">${esc(att?.lastPresent||"—")}</div></div><div class="card"><div class="muted">حاضر</div><div class="kpi">${att?.c.present||0}</div></div><div class="card"><div class="muted">غائب</div><div class="kpi">${att?.c.absent||0}</div></div><div class="card"><div class="muted">غياب بعذر</div><div class="kpi">${att?.c.excused||0}</div></div><div class="card"><div class="muted">متأخر</div><div class="kpi">${att?.c.late||0}</div></div><div class="card"><div class="muted">غادر قبل النهاية</div><div class="kpi">${att?.c.leftEarly||0}</div></div></div>`:""}
- ${p?`<div class="card"><h3>قرار التسوية</h3>${settled?`<div class="notice">تم تسجيل أداء فعلي للأستاذ ${esc(objName(teacher))} عن ${esc(m)}. لذلك هذه التسوية مقفلة ولا يمكن إرجاع مبلغ عن هذا الشهر.</div>`:""}
- <div class="row"><div><label>المبلغ المؤدى أصلاً</label><input value="${(+(p.netAfterRefund??p.a)||0).toFixed(2)}" disabled></div><div><label>الواجب المرجعي قبل التسوية</label><input value="${baseDue.toFixed(2)}" disabled></div>
+ ${p?`<div class="card"><h3>قرار التسوية</h3>${settled?`<div class="notice">تم تسجيل أداء فعلي للأستاذ ${esc(objName(teacher))} عن ${esc(m)}. لذلك هذه التسوية مقفلة ولا يمكن تعديل توزيع أداء هذا الشهر.</div>`:""}
+ <div class="row"><div><label>المبلغ المؤدى أصلاً</label><input value="${(+p.a||0).toFixed(2)}" disabled></div><div><label>الواجب المرجعي قبل التسوية</label><input value="${baseDue.toFixed(2)}" disabled></div>
  <div><label>تاريخ آخر حضور</label><input id="adjLast" type="date" value="${esc(existing?.lastAttendance||att?.lastPresent||"")}"></div><div><label>تاريخ إبلاغ المؤسسة بالتوقف</label><input id="adjNotice" type="date" value="${esc(existing?.noticeDate||"")}"></div>
- <div><label>عدد الأيام المحتسبة مالياً من 28</label><input id="adjDays" type="number" min="0" max="28" step="1" value="${days}" oninput="adjPreview()"></div><div><label>تاريخ الإرجاع</label><input id="adjDate" type="date" value="${esc(existing?.date||today())}"></div></div>
+ <div><label>عدد الأيام المحتسبة مالياً من 28</label><input id="adjDays" type="number" min="0" max="28" step="1" value="${days}" oninput="adjPreview()"></div><div><label>تاريخ التسوية</label><input id="adjDate" type="date" value="${esc(existing?.date||today())}"></div></div>
  <div class="row"><div><label>سبب التوقف المقبول</label><select id="adjReason"><option value="health" ${existing?.reason==="health"?"selected":""}>ظرف صحي</option><option value="social" ${existing?.reason==="social"?"selected":""}>ظرف اجتماعي</option><option value="family" ${existing?.reason==="family"?"selected":""}>ظرف عائلي</option><option value="move" ${existing?.reason==="move"?"selected":""}>انتقال</option><option value="admin" ${existing?.reason==="admin"?"selected":""}>قرار إداري</option><option value="other" ${existing?.reason==="other"?"selected":""}>أخرى</option></select></div><div style="flex:2"><label>ملاحظة القرار</label><input id="adjNote" value="${esc(existing?.note||"")}" placeholder="سبب قبول التسوية أو توضيحات إضافية"></div></div>
- <div id="adjPreview">${adjustmentPreviewHTML(baseDue,+p.a||0,days,g?.r||0)}</div>
- <button ${settled?"disabled":""} onclick="saveExceptionalAdjustment()">${existing?"تحديث التسوية":"اعتماد التسوية والاسترجاع"}</button></div>`:`${gid&&sid?`<div class="card"><p class="muted">${payments.length?"اختر الأداء الذي تريد تسويته.":"لا توجد أداءات مسجلة لهذا المتعلم في الفوج والشهر المحددين."}</p></div>`:""}`}
- <div class="card"><h3>آخر التسويات الاستثنائية</h3><div class="emcia-sticky-table-scroll emcia-adjustments-history" tabindex="0" aria-label="آخر التسويات الاستثنائية"><table><tr><th>التاريخ</th><th class="emcia-sticky-identity" scope="col">المتعلم</th><th>الفوج</th><th>الشهر</th><th>الأيام المحتسبة</th><th>المؤدى أصلاً</th><th>المستحق بعد التسوية</th><th>المسترجع</th></tr>${db.adj.slice().reverse().slice(0,50).map(x=>`<tr><td>${esc(x.date)}</td><td class="emcia-sticky-identity">${esc(objName(by(db.s,x.sid)))}</td><td>${esc(groupCompactName(by(db.g,x.gid)))}</td><td>${esc(x.month)}</td><td>${x.countedDays}/28</td><td>${money(x.originalPaid)}</td><td>${money(x.approvedDue)}</td><td>${money(x.refund)}</td></tr>`).join("")}</table></div></div>`;
+ <div><label for="adjDisposition">مصير الفرق</label><select id="adjDisposition" onchange="adjPreview()"><option value="refund">إرجاع المبلغ</option><option value="carry" ${existing?.carryMonth?"selected":""}>ترحيل الفرق كتسبيق — ${esc(carryMonth)}</option></select></div>
+ <div id="adjPreview">${adjustmentPreviewHTML(baseDue,+p.a||0,days,g?.r||0,existing?.carryMonth)}</div>
+ <button ${settled?"disabled":""} onclick="saveExceptionalAdjustment()">${existing?"تحديث التسوية":"اعتماد التسوية"}</button></div>`:`${gid&&sid?`<div class="card"><p class="muted">${payments.length?"اختر الأداء الذي تريد تسويته.":"لا توجد أداءات مسجلة لهذا المتعلم في الفوج والشهر المحددين."}</p></div>`:""}`}
+ <div class="card"><h3>آخر التسويات الاستثنائية</h3><div class="emcia-sticky-table-scroll emcia-adjustments-history" tabindex="0" aria-label="آخر التسويات الاستثنائية"><table><tr><th>التاريخ</th><th class="emcia-sticky-identity" scope="col">المتعلم</th><th>الفوج</th><th>الشهر</th><th>الأيام المحتسبة</th><th>المؤدى أصلاً</th><th>المستحق بعد التسوية</th><th>المسترجع</th><th>التسبيق المرحّل</th></tr>${db.adj.slice().reverse().slice(0,50).map(x=>`<tr><td>${esc(x.date)}</td><td class="emcia-sticky-identity">${esc(objName(by(db.s,x.sid)))}</td><td>${esc(groupCompactName(by(db.g,x.gid)))}</td><td>${esc(x.month)}</td><td>${x.countedDays}/28</td><td>${money(x.originalPaid)}</td><td>${money(x.approvedDue)}</td><td>${money(x.refund)}</td><td>${x.carryMonth?money(x.carriedAmount)+" — "+esc(x.carryMonth):"—"}</td></tr>`).join("")}</table></div></div>`;
 }
-function adjustmentPreviewHTML(baseDue,paid,days,rate){
+function adjustmentPreviewHTML(baseDue,paid,days,rate,carry=false){
  days=Math.max(0,Math.min(28,+days||0));baseDue=+baseDue||0;paid=+paid||0;rate=+rate||0;
  let daily=baseDue/28,approved=daily*days,refund=Math.max(0,paid-approved),net=Math.max(0,paid-refund),teacher=net*rate/100,emcia=net-teacher;
- return `<div class="grid" style="margin-top:12px"><div class="card"><div class="muted">القيمة اليومية ÷ 28</div><div class="kpi">${money(daily)}</div></div><div class="card"><div class="muted">المستحق بعد التسوية</div><div class="kpi">${money(approved)}</div></div><div class="card"><div class="muted">المبلغ المقترح إرجاعه</div><div class="kpi">${money(refund)}</div></div><div class="card"><div class="muted">صافي المبلغ المحتفظ به</div><div class="kpi">${money(net)}</div></div><div class="card"><div class="muted">مستحق الأستاذ بعد التسوية</div><div class="kpi">${money(teacher)}</div></div><div class="card"><div class="muted">حصة EMCIA بعد التسوية</div><div class="kpi">${money(emcia)}</div></div></div>`
+ return `<div class="grid" style="margin-top:12px"><div class="card"><div class="muted">القيمة اليومية ÷ 28</div><div class="kpi">${money(daily)}</div></div><div class="card"><div class="muted">المستحق بعد التسوية</div><div class="kpi">${money(approved)}</div></div><div class="card"><div class="muted">${carry?"المبلغ المرحّل كتسبيق":"المبلغ المقترح إرجاعه"}</div><div class="kpi">${money(refund)}</div></div><div class="card"><div class="muted">المبلغ المخصص لشهر التسوية</div><div class="kpi">${money(net)}</div></div><div class="card"><div class="muted">مستحق الأستاذ بعد التسوية</div><div class="kpi">${money(teacher)}</div></div><div class="card"><div class="muted">حصة EMCIA بعد التسوية</div><div class="kpi">${money(emcia)}</div></div></div>`
 }
 function adjPreview(){
  let {g,m,p}=adjustmentContext();if(!p)return;
  let baseDue=adjustmentReferenceDue(p,g,m,adjustmentForPayment(p.id));
  let days=+($("#adjDays")?.value||0);
- $("#adjPreview").innerHTML=adjustmentPreviewHTML(baseDue,+p.a||0,days,+g?.r||0)
+ $("#adjPreview").innerHTML=adjustmentPreviewHTML(baseDue,+p.a||0,days,+g?.r||0,$("#adjDisposition")?.value==="carry")
 }
 function saveExceptionalAdjustment(){
  let {gid,sid,m,g,tid,p}=adjustmentContext();if(!p||!g)return alert("اختر الفوج والمتعلم والأداء");
  if(adjustmentTeacherPaid(tid,m))return alert("لا يمكن إجراء الاسترجاع لأن الأستاذ تسلم مبلغاً عن هذا الشهر.");
- let days=+($("#adjDays")?.value||0);if(days<0||days>28)return alert("عدد الأيام المحتسبة يجب أن يكون بين 0 و28");
+ let days=+($("#adjDays")?.value||0);if(!Number.isInteger(days)||days<0||days>28)return alert("عدد الأيام المحتسبة يجب أن يكون بين 0 و28");
  let notice=$("#adjNotice")?.value||"",last=$("#adjLast")?.value||"",reason=$("#adjReason")?.value||"other",note=$("#adjNote")?.value||"",date=$("#adjDate")?.value||today();
- if(!notice)return alert("أدخل تاريخ إبلاغ المؤسسة بالتوقف");
+  const carry=$("#adjDisposition")?.value==="carry";
+ if(!notice&&!carry)return alert("أدخل تاريخ إبلاغ المؤسسة بالتوقف");
  let old=adjustmentForPayment(p.id);
  let baseDue=adjustmentReferenceDue(p,g,m,old);
- let approved=baseDue*(days/28),refund=Math.max(0,(+p.a||0)-approved),net=Math.max(0,(+p.a||0)-refund),rate=+g.r||0;
- let teacher=net*rate/100,emcia=net-teacher;
- if(refund<=0&&!confirm("الحساب الحالي لا ينتج عنه مبلغ مسترجع. هل تريد حفظ التسوية رغم ذلك؟"))return;
- if(!confirm(`المؤدى أصلاً: ${money(p.a)}\nالأيام المحتسبة: ${days}/28\nالمستحق بعد التسوية: ${money(approved)}\nالمبلغ المسترجع: ${money(refund)}\nمستحق الأستاذ بعد التسوية: ${money(teacher)}\n\nهل تعتمد هذه التسوية؟`))return;
- if(!p._preAdjustment)p._preAdjustment={d:teacherDueOf(p),e:+p.e||0};
- p.d=teacher;p.e=emcia;p.refund=refund;p.netAfterRefund=net;p.adjustmentId=old?.id||"";
- let data={pid:p.id,sid,gid,tid,month:m,lastAttendance:last,noticeDate:notice,countedDays:days,reason,note,date,originalPaid:+p.a||0,baseDue,approvedDue:approved,refund,net,teacherDue:teacher,emciaShare:emcia,updatedAt:new Date().toISOString()};
+ const carryMonth=carry?monthShift(m,1):"";
+ if((old?.carryMonth||carry)&&adjustmentTeacherPaid(tid,old?.carryMonth||carryMonth))return alert("سبق أداء مستحقات الأستاذ عن شهر التسبيق.");
+ if(p.allocations?.length&&!old?.carryMonth)return alert("هذه التسوية تتطلب توصلاً مخصصاً لشهر واحد.");
+ const approved=Math.round(baseDue*days/28*100)/100;
+ const difference=Math.max(0,Math.round(((+p.a||0)-approved)*100)/100);
+ const net=(+p.a||0)-difference,refund=carry?0:difference;
+ const teacher=Math.round(net*emciaExactTeacherRate(g.r)*100)/100,emcia=Math.round((net-teacher)*100)/100;
+ let advance=null;
+ if(carry){
+  if(!difference)return alert("لا يوجد فرق لترحيله كتسبيق.");
+  const en=emciaBillingEnrollment(db.e,sid,gid,carryMonth);
+  if(!emciaEnrollmentMonth(en,carryMonth)||en.billingMode==="session"||(p.date||"").slice(0,7)>=carryMonth)return alert("شهر التسبيق يجب أن يلي شهر القبض ويوافق تسجيلاً شهرياً صالحاً.");
+  const split=emciaPaymentSplitCore(g,en,difference,carryMonth);
+  advance={month:carryMonth,amount:difference,teacher:split.teacher,emcia:split.emcia,discountTeacher:split.discountTeacher};
+ }
+ if(!carry&&refund<=0&&!confirm("الحساب الحالي لا ينتج عنه مبلغ مسترجع. هل تريد حفظ التسوية رغم ذلك؟"))return;
+ const disposition=carry?"التسبيق المرحّل إلى "+carryMonth:"المبلغ المسترجع";
+ if(!confirm(`المؤدى أصلاً: ${money(p.a)}\nالأيام المحتسبة: ${days}/28\nالمستحق بعد التسوية: ${money(approved)}\n${disposition}: ${money(difference)}\nمستحق الأستاذ بعد التسوية: ${money(teacher)}\n\nهل تعتمد هذه التسوية؟`))return;
+ if(!p._preAdjustment)p._preAdjustment={d:teacherDueOf(p),e:+p.e||0,type:p.type};
+ if(carry){
+  p.type="composite";p.allocations=[{month:m,amount:net,teacher,emcia},advance];
+ }else if(old?.carryMonth){
+  p.type=p._preAdjustment.type||"payment";p.allocations=null;
+ }
+ p.d=teacher+(advance?.teacher||0);p.e=emcia+(advance?.emcia||0);p.refund=refund;p.netAfterRefund=carry?+p.a:net;
+ let data={pid:p.id,sid,gid,tid,month:m,lastAttendance:last,noticeDate:notice,countedDays:days,reason,note,date,originalPaid:+p.a||0,baseDue,approvedDue:approved,refund,net,teacherDue:teacher,emciaShare:emcia,carryMonth,carriedAmount:carry?difference:0,updatedAt:new Date().toISOString()};
  if(old){Object.assign(old,data);p.adjustmentId=old.id}else{let rec={id:uid(),...data};db.adj.push(rec);p.adjustmentId=rec.id}
  save();alert("تم اعتماد التسوية الاستثنائية وتحديث مستحق الأستاذ وحصة المؤسسة.");adjustments()
 }
@@ -3275,7 +3302,7 @@ function emciaTeacherLateCashRows(tid,m){
   const factor=p.netAfterRefund==null?1:Math.max(0,Number(p.netAfterRefund)||0)/total;
   paymentAllocations(p).filter(a=>a.month&&a.month<m&&Number(a.amount)>0).forEach(a=>{
    const ratio=Number(a.amount)/total*factor;
-   rows.push({sid:p.sid,gid:p.gid,receipt:p.receiptNo||p.receipt||p.number||"—",date:p.date,month:a.month,amount:Number(a.amount)*factor,teacher:teacherDueOf(p)*ratio});
+   rows.push({sid:p.sid,gid:p.gid,receipt:p.receiptNo||p.receipt||p.number||"—",date:p.date,month:a.month,amount:Number(a.amount)*factor,teacher:p.adjustmentId&&a.teacher!=null?Number(a.teacher)*factor:teacherDueOf(p)*ratio});
   });
  });
  return rows;
