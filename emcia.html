@@ -2672,8 +2672,8 @@ function emciaMonthlyRecognizedParts(p,m){
  const amount=Number(p.a)||0;
  if(!(amount>0)||!m)return {teacher:0,emcia:0,discountTeacher:0};
  const factor=p.netAfterRefund==null?1:Math.max(0,Number(p.netAfterRefund)||0)/amount;
- if(p.adjustmentId&&p.allocations?.some(x=>x.teacher!=null)){
-  return p.allocations.filter(x=>x.month===m).reduce((sum,x)=>({
+ if(p.adjustmentId&&p.allocationShares?.length){
+  return p.allocationShares.filter(x=>x.month===m).reduce((sum,x)=>({
    teacher:sum.teacher+(+x.teacher||0)*factor,
    emcia:sum.emcia+(+x.emcia||0)*factor,
    discountTeacher:sum.discountTeacher+(+x.discountTeacher||0)*factor
@@ -3284,9 +3284,11 @@ function saveExceptionalAdjustment(){
  if(!confirm(`المؤدى أصلاً: ${money(p.a)}\nالأيام المحتسبة: ${days}/28\nالمستحق بعد التسوية: ${money(approved)}\n${disposition}: ${money(difference)}\nمستحق الأستاذ بعد التسوية: ${money(teacher)}\n\nهل تعتمد هذه التسوية؟`))return;
  if(!p._preAdjustment)p._preAdjustment={d:teacherDueOf(p),e:+p.e||0,type:p.type};
  if(carry){
-  p.type="composite";p.allocations=[{month:m,amount:net,teacher,emcia},advance];
+  p.type="composite";
+  p.allocations=[{month:m,amount:net},{month:carryMonth,amount:difference}];
+  p.allocationShares=[{month:m,teacher,emcia},advance];
  }else if(old?.carryMonth){
-  p.type=p._preAdjustment.type||"payment";p.allocations=null;
+  p.type=p._preAdjustment.type||"payment";p.allocations=null;delete p.allocationShares;
  }
  p.d=teacher+(advance?.teacher||0);p.e=emcia+(advance?.emcia||0);p.refund=refund;p.netAfterRefund=carry?+p.a:net;
  let data={pid:p.id,sid,gid,tid,month:m,lastAttendance:last,noticeDate:notice,countedDays:days,reason,note,date,originalPaid:+p.a||0,baseDue,approvedDue:approved,refund,net,teacherDue:teacher,emciaShare:emcia,carryMonth,carriedAmount:carry?difference:0,updatedAt:new Date().toISOString()};
@@ -3302,7 +3304,7 @@ function emciaTeacherLateCashRows(tid,m){
   const factor=p.netAfterRefund==null?1:Math.max(0,Number(p.netAfterRefund)||0)/total;
   paymentAllocations(p).filter(a=>a.month&&a.month<m&&Number(a.amount)>0).forEach(a=>{
    const ratio=Number(a.amount)/total*factor;
-   rows.push({sid:p.sid,gid:p.gid,receipt:p.receiptNo||p.receipt||p.number||"—",date:p.date,month:a.month,amount:Number(a.amount)*factor,teacher:p.adjustmentId&&a.teacher!=null?Number(a.teacher)*factor:teacherDueOf(p)*ratio});
+   rows.push({sid:p.sid,gid:p.gid,receipt:p.receiptNo||p.receipt||p.number||"—",date:p.date,month:a.month,amount:Number(a.amount)*factor,teacher:p.adjustmentId&&p.allocationShares?.length?emciaMonthlyRecognizedParts(p,a.month).teacher:teacherDueOf(p)*ratio});
   });
  });
  return rows;
@@ -5016,7 +5018,7 @@ const operationalUrl=api+'/rest/v1/emcia_operational_state_v2';
 const financialUrl=api+'/rest/v1/emcia_financial_state_v2';
 const operationalKeys=['reviewEvents','duplicateDismissals','subj','t','s','g','e','p','sp','sc','att','at2','sch','rooms','tatt','wait','wls','cash','shifts'];
 const financialKeys=['tp','adj','x','oi','sv','obligations'];
-const restrictedFields={sc:['unitTeacherDiscount'],g:[],e:['discountTeacher','discountEmcia'],p:['discountTeacher','discountEmcia']};
+const restrictedFields={sc:['unitTeacherDiscount'],g:[],e:['discountTeacher','discountEmcia'],p:['discountTeacher','discountEmcia','allocationShares']};
 const financialFieldPattern=/^(teacherShare|emciaShare|instituteShare|teacherDue|emciaDue|salary|profit|netProfit|commission)$/i;
 let opRevision=0,finRevision=0,legacyFinancialIds={};
 const canFinance=()=>['director','accountant'].includes(window.EMCIA_CURRENT_ROLE);
