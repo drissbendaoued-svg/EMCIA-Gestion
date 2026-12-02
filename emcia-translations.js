@@ -1,5 +1,16 @@
 // Arabic source text followed by French and English interface translations.
 window.EMCIA_TRANSLATIONS = [
+  ["ملخص التوقفات", "Synthèse des arrêts", "Withdrawal summary"],
+  ["إجمالي المتعلمين غير النشطين", "Total des apprenants inactifs", "Total inactive learners"],
+  ["التوقفات المسجلة هذا الشهر", "Arrêts enregistrés ce mois", "Withdrawals recorded this month"],
+  ["حالات دون سبب مسجل", "Cas sans motif renseigné", "Cases without a recorded reason"],
+  ["الواجبات الشهرية غير المحصلة (تقدير)", "Frais mensuels non perçus (estimation)", "Foregone monthly fees (estimate)"],
+  ["التوزيع حسب الفوج", "Répartition par groupe", "Breakdown by group"],
+  ["عدد المتوقفين", "Nombre d’arrêts", "Withdrawn learners"],
+  ["الواجب الشهري المقدر", "Frais mensuels estimés", "Estimated monthly fees"],
+  ["تفاصيل التوقفات", "Détails des arrêts", "Withdrawal details"],
+  ["يُحسب المتعلم مرة واحدة في الإجمالي، وقد يظهر في أكثر من فوج. التقدير مبني على الواجب الحالي للفوج بعد التخفيض عند التوقف، ويشمل التسجيلات الشهرية المنتهية ذات التاريخ.", "Chaque apprenant compte une fois dans le total et peut figurer dans plusieurs groupes. L’estimation utilise le tarif actuel moins la remise au moment de l’arrêt, pour les inscriptions mensuelles terminées et datées.", "Each learner counts once overall and may appear in several groups. Estimates use current fees less the discount at withdrawal for dated, ended monthly enrollments."],
+
   ["غياب الأساتذة والتعويضات", "Absences des enseignants et rattrapages", "Teacher absences and makeup lessons"],
   ["سجل حضور الأساتذة", "Registre de présence des enseignants", "Teacher attendance log"],
   ["المتعلمون في انتظار التعويض", "Apprenants en attente de rattrapage", "Learners awaiting a makeup lesson"],
