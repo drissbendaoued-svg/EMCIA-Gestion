@@ -1276,10 +1276,11 @@ function emciaFinanceOperationsPlaceholder(){
  const teachingIds=new Set(activeEnrollmentsForMonth(m).map(e=>by(db.g,e.gid)?.tid).filter(Boolean));
  const pendingTeachers=db.t.filter(t=>teachingIds.has(t.id)&&!teacherSettlement(t.id,m));
  const allocated=db.sv.filter(x=>emciaAccountingMonth(x)===m).reduce((s,x)=>s+(Number(x.a)||0),0);
- const unallocated=preliminary-allocated;
  const eligible=m>="2026-11";
  const allocations=receipts.filter(x=>x.kind==="monthly").flatMap(x=>paymentAllocations(x.p).map(a=>({month:a.month,amount:(Number(a.amount)||0)*(x.p.netAfterRefund==null?1:(Number(x.p.a)>0?Math.max(0,Number(x.p.netAfterRefund))/Number(x.p.a):0))})));
  const advances=allocations.filter(x=>x.month>m).reduce((s,x)=>s+x.amount,0);
+ const savingsBase=preliminary-advances;
+ const unallocated=savingsBase-allocated;
  const arrears=allocations.filter(x=>x.month<m).reduce((s,x)=>s+x.amount,0);
  const current=allocations.filter(x=>x.month===m).reduce((s,x)=>s+x.amount,0);
  const sessionCash=receipts.filter(x=>x.kind==="session").reduce((s,x)=>s+(Number(x.p.netAfterRefund??x.p.a)||0),0);
@@ -1293,9 +1294,11 @@ function emciaFinanceOperationsPlaceholder(){
  '<div class="card emcia-flow-card emcia-flow-income">مجموع المداخيل<bdi class="emcia-finance-amount">'+money(cash+other)+'</bdi></div>'+
  '<div class="card emcia-flow-card emcia-flow-expense">مجموع المصاريف المسجلة<bdi class="emcia-finance-amount">'+money(expenses)+'</bdi></div>'+
  '<div class="card emcia-flow-balance">الباقي قبل الادخار<bdi class="emcia-finance-amount">'+money(preliminary)+'</bdi></div>'+
+ '<div class="card emcia-flow-card">تسبيقات محجوزة لأشهر مقبلة<bdi class="emcia-finance-amount">'+money(advances)+'</bdi></div>'+
+ '<div class="card emcia-flow-balance">الباقي بعد خصم التسبيقات<bdi class="emcia-finance-amount">'+money(savingsBase)+'</bdi></div>'+
  '<div class="card emcia-flow-balance emcia-savings-balance">الباقي بعد الادخار المخصص<bdi class="emcia-finance-amount">'+money(unallocated)+'</bdi></div></div>'+
- '<p class="muted">الباقي قبل الادخار هو الفرق بين مجموع المداخيل والمصاريف المسجلة. الباقي بعد الادخار يطرح منه الادخار المخصص. يُحدّد المبلغ المتاح للادخار بعد مطابقة الالتزامات غير المؤداة.</p>'+
- '<div class="card"><h3>تسوية السيولة للادخار</h3><p class="muted">'+(eligible?'الادخار ممكن ابتداءً من نونبر 2026 عند ثبوت السيولة.':'الشهر المختار سابق لبداية الادخار في نونبر 2026.')+' لا تُرحّل مداخيل أكتوبر تلقائيًا كفائض ادخار.</p><div class="row" style="gap:10px;align-items:stretch">'+card("رصيد الصندوق والبنك","—","بانتظار المطابقة")+card("مستحقات الأساتذة غير المؤداة","—","بانتظار التحقق من الأداءات")+card("التزامات غير مؤداة","—","بانتظار مراجعة الاستحقاقات")+card("تسبيقات محجوزة","—","بانتظار مطابقة أرصدة التسبيقات")+'</div><p><b>السيولة الحرة القابلة للادخار: '+(eligible?(unallocated>0?'تحتاج إلى مطابقة الالتزامات':'لا يوجد فائض وفق الحركة المسجلة'):'غير مؤهلة')+'</b></p><p class="muted">هذه عناصر تسوية غير مكتملة، ولا تدخل تلقائيًا في حساب الباقي أعلاه.</p></div>'+
+ '<p class="muted">الباقي الأول هو المداخيل ناقص المصاريف. تُطرح منه التسبيقات المقبوضة خلال الشهر والمخصصة لأشهر مقبلة، ثم الادخار المخصص. يُحدّد المبلغ المتاح للادخار بعد مطابقة الالتزامات غير المؤداة.</p>'+
+ '<div class="card"><h3>تسوية السيولة للادخار</h3><p class="muted">'+(eligible?'الادخار ممكن ابتداءً من نونبر 2026 عند ثبوت السيولة.':'الشهر المختار سابق لبداية الادخار في نونبر 2026.')+' لا تُرحّل مداخيل أكتوبر تلقائيًا كفائض ادخار.</p><div class="row" style="gap:10px;align-items:stretch">'+card("رصيد الصندوق والبنك","—","بانتظار المطابقة")+card("مستحقات الأساتذة غير المؤداة","—","بانتظار التحقق من الأداءات")+card("التزامات غير مؤداة","—","بانتظار مراجعة الاستحقاقات")+'</div><p><b>السيولة الحرة القابلة للادخار: '+(eligible?(unallocated>0?'تحتاج إلى مطابقة الالتزامات':'لا يوجد فائض وفق الحركة المسجلة'):'غير مؤهلة')+'</b></p><p class="muted">هذه عناصر تسوية غير مكتملة، ولا تدخل تلقائيًا في حساب الباقي أعلاه.</p></div>'+
  '<h3 class="emcia-flow-section">تدبير الاحتياطي والادخار</h3>'+
  '<div class="row" style="gap:10px;align-items:stretch">'+emciaReserveFundHTML("low","احتياطي الركود")+emciaReserveFundHTML("dev","احتياطي الإصلاح والتجهيز")+'</div>'+
  '<div class="card"><h4>تحديد أهداف الادخار</h4><div class="row"><div><label>هدف احتياطي الركود (درهم)</label><input id="emciaReserveLowGoal" type="number" min="0" step="0.01" value="'+(emciaReserveGoal("low")||"")+'"></div><div><label>هدف احتياطي الإصلاحات (درهم)</label><input id="emciaReserveDevGoal" type="number" min="0" step="0.01" value="'+(emciaReserveGoal("dev")||"")+'"></div><div style="align-self:end"><button onclick="emciaReserveSettings()">حفظ الأهداف</button></div></div><p class="muted">الادخار المسجل للشهر: '+money(allocated)+'؛ دون احتسابه مصروفًا جديدًا.</p></div>'+
