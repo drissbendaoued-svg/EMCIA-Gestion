@@ -880,6 +880,7 @@ db.p=db.p.map(o=>({...o,date:o.date||today(),receiptMonth:o.receiptMonth||o.m||n
 db.tp=db.tp.map(o=>({...o,month:o.month||nowMonth(),amount:+o.amount||0,date:o.date||today(),method:o.method||"cash",note:o.note||""}));
 db.p=db.p.map(o=>({...o,receiptNo:o.receiptNo||"",method:o.method||"cash",paymentRef:o.paymentRef||""}));
 db.adj=db.adj.map(o=>({...o,month:o.month||nowMonth(),countedDays:+o.countedDays||0,originalPaid:+o.originalPaid||0,approvedDue:o.approvedDue==null||o.approvedDue===""?null:Number(o.approvedDue),refund:+o.refund||0,date:o.date||today()}));
+const emciaDatedReceiptShares=new WeakMap();
 function save(){emciaProtectedTextCache=null;db.reviewEvents=Object.entries(db.receiptReviews||{}).map(([id,review])=>({id,...review}));emciaRepricePayments(db,emciaPaymentSplitCore);localStorage.setItem(KEY,JSON.stringify(db));window.EMCIA_CLOUD_SYNC?.save(db);window.emciaUpdateAlertCounter?.();window.emciaUpdateCorrectionBadge?.();if(document.getElementById("daily-payment-alerts-content"))emciaRenderDailyPayments();setTimeout(applyLang,0)}
 function teacherDueOf(p){return +(p?.d??p?.t??0)||0}
 const by=(a,id)=>a.find(x=>x.id===id);
@@ -1338,7 +1339,7 @@ function editObj(kind,id){
  let arr=db[kind], o=by(arr,id); if(!o)return;
  if(kind==="t"){let ar=prompt("الاسم بالعربية",o.nAr||o.n||"");if(ar===null)return;let fr=prompt("Nom en français",o.nFr||"");if(fr===null)return;o.nAr=ar.trim();o.nFr=fr.trim();o.n=o.nAr||o.nFr||o.n;let sub=prompt(LANG==="fr"?"Matière":"المادة",o.sub||"");if(sub!==null)o.sub=sub;let r=prompt(LANG==="fr"?"Taux par défaut %":"النسبة الافتراضية %",o.r||0);if(r!==null&&!isNaN(r))o.r=+r;o.active=true}
  if(kind==="s"){students();emciaEditStudy(id);return}
- if(kind==="g"){let n=prompt("اسم الفوج",o.n);if(n===null)return;o.n=n.trim()||o.n;let f=prompt("الواجب الافتراضي",o.f);if(f!==null&&!isNaN(f))o.f=+f;let r=prompt("نسبة الأستاذ %",o.r);if(r!==null&&!isNaN(r))o.r=+r;o.active=true}
+ if(kind==="g")return editGroup(id);
  save();render(document.querySelector(".page.active").id)
 }
 function activateObj(kind,id){
@@ -2363,7 +2364,7 @@ function groups(){
  <select id="gr"><option value="">نسبة الأستاذ</option><option value="50">50%</option><option value="60">60%</option><option value="65">65%</option><option value="66.67">⅔ (الثلثان)</option></select>
  <button onclick="addGroup()">إضافة فوج</button>
  </div></div>
- <div class="card emcia-group-list"><h3>لائحة الأفواج</h3><div class="row emcia-group-list-filters"><input id="groupListQuery" placeholder="بحث باسم الفوج أو الأستاذ" oninput="emciaFilterGroupList()"><select id="groupListSubject" onchange="emciaFilterGroupList()">${emciaFilterOptions()}</select><input id="groupListLevel" placeholder="المستوى / التخصص" oninput="emciaFilterGroupList()"><select id="groupListStatus" onchange="emciaFilterGroupList()"><option value="">جميع الحالات</option><option value="active">نشط</option><option value="inactive">غير نشط</option></select></div><div class="emcia-list-table-scroll"><table id="groupListTable"><tr><th>الفوج</th><th>الفئة</th><th>المادة</th><th>المستوى / التخصص</th><th>الاختصار</th><th>الأستاذ</th><th>الواجب</th><th>النسبة</th><th>الحالة</th><th></th></tr>${[...db.g].reverse().map(o=>`<tr data-group-id="${o.id}"><td>${esc(o.n)}</td><td>${esc(o.category||"—")}</td><td>${esc(o.subject||groupSubject(o.id)||"—")}</td><td>${esc(o.level||"—")}</td><td><b>${esc(o.linkCode||"—")}</b></td><td>${esc(name(db.t,o.tid))}</td><td>${money(o.f)}</td><td>${o.r}%</td><td>${o.studyStatus==="stopped"?"متوقف منذ "+esc(o.stoppedOn||""):o.active?"نشط":"غير نشط"}</td><td class="actions"><button onclick="editGroup('${o.id}')">✏️</button>${o.active?"":`<button class="ok" onclick="activateObj('g','${o.id}')">✓ تنشيط</button>`}<button class="danger" onclick="removeObj('g','${o.id}')">🗑️</button></td></tr>`).join("")}</table></div><p id="groupListEmpty" class="muted" hidden>لا توجد أفواج مطابقة للتصفية المحددة</p></div>`;
+ <div class="card emcia-group-list"><h3>لائحة الأفواج</h3><div class="row emcia-group-list-filters"><input id="groupListQuery" placeholder="بحث باسم الفوج أو الأستاذ" oninput="emciaFilterGroupList()"><select id="groupListSubject" onchange="emciaFilterGroupList()">${emciaFilterOptions()}</select><input id="groupListLevel" placeholder="المستوى / التخصص" oninput="emciaFilterGroupList()"><select id="groupListStatus" onchange="emciaFilterGroupList()"><option value="">جميع الحالات</option><option value="active">نشط</option><option value="inactive">غير نشط</option></select></div><div class="emcia-list-table-scroll"><table id="groupListTable"><tr><th>الفوج</th><th>الفئة</th><th>المادة</th><th>المستوى / التخصص</th><th>الاختصار</th><th>الأستاذ</th><th>الواجب</th><th>النسبة الشهرية / الحصة</th><th>الحالة</th><th></th></tr>${[...db.g].reverse().map(o=>`<tr data-group-id="${o.id}"><td>${esc(o.n)}</td><td>${esc(o.category||"—")}</td><td>${esc(o.subject||groupSubject(o.id)||"—")}</td><td>${esc(o.level||"—")}</td><td><b>${esc(o.linkCode||"—")}</b></td><td>${esc(name(db.t,o.tid))}</td><td>${money(o.f)}</td><td>${emciaGroupRate(o,emciaLocalDay().slice(0,7))}% / ${emciaGroupRate(o,emciaLocalDay().slice(0,7),"session")}%</td><td>${o.studyStatus==="stopped"?"متوقف منذ "+esc(o.stoppedOn||""):o.active?"نشط":"غير نشط"}</td><td class="actions"><button onclick="editGroup('${o.id}')">✏️</button>${o.active?"":`<button class="ok" onclick="activateObj('g','${o.id}')">✓ تنشيط</button>`}<button class="danger" onclick="removeObj('g','${o.id}')">🗑️</button></td></tr>`).join("")}</table></div><p id="groupListEmpty" class="muted" hidden>لا توجد أفواج مطابقة للتصفية المحددة</p></div>`;
 }
 function addGroup(){
  let category=$("#gcat").value,subject=selectedGroupSubjectName(),specialty=selectedGroupSpecialty(),level=specialty,tid=$("#gt").value,linkCode=$("#glinkcode").value.trim();
@@ -2378,15 +2379,41 @@ function addGroup(){
  if(same.length&&$("#gn").dataset.manual!=="1")n=`${n} – ${same.length+1}`;
  db.g.push({id:uid(),n,category,subject,subjectId:subjectIdByLegacyName(subject)||"",level,specialty,linkCode,tid:tt.id,f:+$("#gf").value||0,r:+$("#gr").value||0,active:true});save();groups()
 }
-function emciaSelectTeacherRate(current){
+function emciaGroupRate(group,month,mode="monthly"){
+ const history=group?.rateHistory||[];
+ let rate=group?.r, effective="";
+ for(const entry of history){
+  if(entry.month<=month&&entry.month>=effective&&entry[mode]!=null){
+   effective=entry.month;
+   rate=entry[mode];
+  }
+ }
+ return rate;
+}
+function emciaSelectTeacherRate(group){
  return new Promise(resolve=>{
   const overlay=document.createElement("div");overlay.style.cssText="position:fixed;inset:0;background:#0008;z-index:99999;display:flex;align-items:center;justify-content:center;padding:18px";
-  const panel=document.createElement("div");panel.style.cssText="background:var(--card,#fff);color:var(--text,#222);border-radius:12px;padding:20px;max-width:360px;width:100%;box-shadow:0 12px 35px #0003";
-  panel.innerHTML='<h3>نسبة الأستاذ</h3><select id="emciaEditTeacherRate" style="width:100%;margin:12px 0"><option value="50">50%</option><option value="60">60%</option><option value="65">65%</option><option value="66.67">⅔ (الثلثان)</option></select><div style="display:flex;gap:10px"><button type="button" id="emciaRateSave">اعتماد</button><button type="button" id="emciaRateCancel">إلغاء</button></div>';
+  const panel=document.createElement("form");panel.style.cssText="background:var(--card,#fff);color:var(--text,#222);border-radius:12px;padding:20px;max-width:360px;width:100%";
+  panel.innerHTML=`<h3>نسبة الأستاذ</h3>
+   <label for="emciaRateMonth">تطبق ابتداءً من شهر</label><input required type="month" id="emciaRateMonth">
+   <label for="emciaEditTeacherRate">نسبة الأداء الشهري (%)</label><input required type="number" min="0" max="100" step="0.01" id="emciaEditTeacherRate"><small class="muted">أدخل 66.67 للثلثين.</small>
+   <label for="emciaSessionRate">نسبة الأداء بالحصة (%)</label><input required type="number" min="0" max="100" step="0.01" id="emciaSessionRate">
+   <div style="display:flex;gap:10px"><button type="submit">اعتماد</button><button type="button" id="emciaRateCancel">إلغاء</button></div>`;
   overlay.append(panel);document.body.append(overlay);
-  const select=panel.querySelector("select");select.value=String(current);if(!select.value||select.selectedIndex<0)select.selectedIndex=0;
-  const done=v=>{overlay.remove();resolve(v)};
-  panel.querySelector("#emciaRateSave").onclick=()=>done(Number(select.value));
+  const month=panel.querySelector("#emciaRateMonth"),monthly=panel.querySelector("#emciaEditTeacherRate"),session=panel.querySelector("#emciaSessionRate");
+  const refresh=()=>{
+   monthly.value=emciaGroupRate(group,month.value)??0;
+   session.value=emciaGroupRate(group,month.value,"session")??0;
+  };
+  month.value=emciaLocalDay().slice(0,7);refresh();month.onchange=refresh;
+  const done=value=>{overlay.remove();resolve(value)};
+  panel.onsubmit=event=>{
+   event.preventDefault();
+   const entry={...(group.rateHistory||[]).find(row=>row.month===month.value),month:month.value};
+   if(monthly.valueAsNumber!==emciaGroupRate(group,month.value))entry.monthly=monthly.valueAsNumber;
+   if(session.valueAsNumber!==emciaGroupRate(group,month.value,"session"))entry.session=session.valueAsNumber;
+   done([...(group.rateHistory||[]).filter(row=>row.month!==entry.month),...(entry.monthly!=null||entry.session!=null?[entry]:[])]);
+  };
   panel.querySelector("#emciaRateCancel").onclick=()=>done(null);
   overlay.onclick=e=>{if(e.target===overlay)done(null)};
  });
@@ -2407,8 +2434,8 @@ async function editGroup(id){
  let tt=eligible[(+tp||1)-1];if(!tt)return alert("اختيار الأستاذ غير صحيح");
  let linkCode=prompt("اختصار الربط بين المادة والمستوى/التخصص",o.linkCode||"");if(linkCode===null)return;linkCode=linkCode.trim();
  let auto=[linkCode||sr.code||sr.n,specialty,objName(tt)].filter(Boolean).join(" – "),gn=prompt("اسم الفوج",o.n||auto);if(gn===null)return;
- let f=prompt("الواجب الافتراضي",o.f);if(f===null)return;let r=await emciaSelectTeacherRate(o.r);if(r===null)return;
- o.n=gn.trim()||auto;o.subject=sr.n;o.subjectId=sr.id;o.specialty=specialty;o.level=specialty;o.linkCode=linkCode;o.tid=tt.id;if(!isNaN(f))o.f=+f;if(!isNaN(r))o.r=+r;o.active=true;save();groups()
+ let f=prompt("الواجب الافتراضي",o.f);if(f===null)return;const rateHistory=await emciaSelectTeacherRate(o);if(rateHistory===null)return;
+ o.n=gn.trim()||auto;o.subject=sr.n;o.subjectId=sr.id;o.specialty=specialty;o.level=specialty;o.linkCode=linkCode;o.tid=tt.id;if(!isNaN(f))o.f=+f;o.rateHistory=rateHistory;o.active=true;save();groups()
 }
 function groupSubjectRecord(gid){let g=by(db.g,gid);if(!g)return null;return subjectById(g.subjectId)||subjectById(subjectIdByLegacyName(g.subject))}
 function groupCompactName(g){
@@ -2497,7 +2524,7 @@ function activeDiscount(e,month){
  if(end&&month>end)return null;
  let td=0,ed=0,b=e.discountBearer||"emcia";
  if(b==="teacher")td=d;else if(b==="emcia")ed=d;else if(b==="half"){td=d/2;ed=d/2}
- else if(b==="proportional"){const group=by(db.g,e.gid),rate=Number(group?.r);if(!Number.isFinite(rate)||rate<0||rate>100)throw Error("نسبة الأستاذ غير محددة لهذا الفوج");td=Math.round(d*rate)/100;ed=d-td}
+ else if(b==="proportional"){const group=by(db.g,e.gid),rate=Number(emciaGroupRate(group,month,e.billingMode==="session"?"session":"monthly"));if(!Number.isFinite(rate)||rate<0||rate>100)throw Error("نسبة الأستاذ غير محددة لهذا الفوج");td=Math.round(d*emciaExactTeacherRate(rate)*100)/100;ed=d-td}
  else if(b==="custom"){td=+e.discountTeacher||0;ed=+e.discountEmcia||0}
  return {amount:d,teacher:td,emcia:ed,bearer:b}
 }
@@ -2516,22 +2543,30 @@ function emciaMonthlyTerms(g,e,m){
 function emciaRepricePayments(state,split){
  const totals=new Map();
  for(const p of [...state.p].sort((a,b)=>(a.date||'').localeCompare(b.date||'')||(a.createdAt||'').localeCompare(b.createdAt||''))){
+  emciaDatedReceiptShares.delete(p);
   if(p.adjustmentId||state.adj?.some(x=>x.pid===p.id))continue;
   const g=state.g.find(g=>g.id===p.gid);if(!g||g.r==null)continue;
   let td=0,ed=0,credit=0;
-  const allocations=p.type==='composite'&&p.allocations?.length?p.allocations:[{month:p.allocMonth||p.receiptMonth,amount:Number(p.netAfterRefund??p.a)||0}];
+  const allocations=p.allocations?.length?p.allocations:[{month:p.allocMonth||p.receiptMonth,amount:Number(p.netAfterRefund??p.a)||0}];
+  const dated=new Set(allocations.map(a=>emciaGroupRate(g,a.month))).size>1?new Map():null;
   for(const a of allocations){
    const e=emciaBillingEnrollment(state.e,p.sid,p.gid,a.month,p.enrollmentId);if(!e)continue;
    const amount=Number(a.amount)||0,key=e.id+'|'+a.month,previous=totals.get(key)||0;
    let x=split(g,e,amount,a.month);
    if(e.end||e.monthlySettlements?.some(x=>x.month===a.month)){
     const before=split(g,e,previous,a.month),after=split(g,e,previous+amount,a.month);
-    x={teacher:after.teacher-before.teacher,emcia:after.emcia-before.emcia};
+    x={...x,teacher:after.teacher-before.teacher,emcia:after.emcia-before.emcia};
     const due=emciaEnrollmentMonth(e,a.month)?split(g,e,0,a.month).due:0;
     credit+=Math.max(0,previous+amount-due)-Math.max(0,previous-due);
    }
+   if(dated){
+    const part=dated.get(a.month)||{teacher:0,emcia:0,discountTeacher:0};
+    part.teacher+=x.teacher;part.emcia+=x.emcia;part.discountTeacher+=x.discountTeacher||0;
+    dated.set(a.month,part);
+   }
    totals.set(key,previous+amount);td+=x.teacher;ed+=x.emcia;
   }
+  if(dated?.size)emciaDatedReceiptShares.set(p,dated);
   p.d=Math.round(td*100)/100;p.e=Math.round(ed*100)/100;p.creditAmount=Math.round(credit*100)/100;
  }
 }
@@ -2545,7 +2580,7 @@ function emciaExactTeacherRate(rate){
  return n/100;
 }
 function emciaPaymentSplitCore(g,e,amount,month){
- let rate=emciaExactTeacherRate(g?.r);
+ let rate=emciaExactTeacherRate(emciaGroupRate(g,month));
  const terms=emciaMonthlyTerms(g,e,month);let base=e?.monthlySettlements?.length?terms.base:(Number(e?.fee==null?g?.f:e.fee)||0),disc=activeDiscount(e,month);
  if(disc)disc={...disc,amount:disc.amount*terms.factor,teacher:disc.teacher*terms.factor,emcia:disc.emcia*terms.factor};
  let D=disc?.amount||0;
@@ -2714,6 +2749,11 @@ function emciaMonthlyRecognizedParts(p,m){
    discountTeacher:sum.discountTeacher+(+x.discountTeacher||0)*factor
   }),{teacher:0,emcia:0,discountTeacher:0});
  }
+ const dated=emciaDatedReceiptShares.get(p);
+ if(dated){
+  const part=dated.get(m);
+  return {teacher:(part?.teacher||0)*factor,emcia:(part?.emcia||0)*factor,discountTeacher:(part?.discountTeacher||0)*factor};
+ }
  const allocated=paymentAllocations(p).filter(x=>x.month===m).reduce((n,x)=>n+(Number(x.amount)||0),0);
  const share=Math.max(0,allocated)/amount*factor;
  return {teacher:teacherDueOf(p)*share,emcia:(Number(p.e)||0)*share,discountTeacher:(Number(p.discountTeacher)||0)*share};
@@ -2848,7 +2888,7 @@ function emciaSessionLedger(asOf=today()){
   for(const row of rows){
    const x=row.source,e=row.e,discount=activeDiscount(e,row.date.slice(0,7));
    const base=Math.max(0,cents(x.unitPrice??e.sessionPrice)),deduction=Math.min(base,Math.max(0,cents(x.unitDiscount??discount?.amount)));
-   const bearer=x.unitBearer??discount?.bearer??'none',net=base-deduction,rate=Number(g?.r)||0;
+   const bearer=x.unitBearer??discount?.bearer??'none',net=base-deduction,rate=emciaGroupRate(g,row.date.slice(0,7),"session");
    let teacherDiscount=bearer==='teacher'?deduction:bearer==='half'?Math.round(deduction/2):bearer==='custom'?cents(x.unitTeacherDiscount??discount?.teacher):0;
    row.cost=net;row.remaining=net;row.teacher=Math.min(net,Math.max(0,Math.round(base*emciaExactTeacherRate(rate))-teacherDiscount));row.teacherDiscount=teacherDiscount;
   }
@@ -3279,20 +3319,20 @@ function adjustments(){
  <div><label>عدد الأيام المحتسبة مالياً من 28</label><input id="adjDays" type="number" min="0" max="28" step="1" value="${days}" oninput="adjPreview()"></div><div><label>تاريخ التسوية</label><input id="adjDate" type="date" value="${esc(existing?.date||today())}"></div></div>
  <div class="row"><div><label>سبب التوقف المقبول</label><select id="adjReason"><option value="health" ${existing?.reason==="health"?"selected":""}>ظرف صحي</option><option value="social" ${existing?.reason==="social"?"selected":""}>ظرف اجتماعي</option><option value="family" ${existing?.reason==="family"?"selected":""}>ظرف عائلي</option><option value="move" ${existing?.reason==="move"?"selected":""}>انتقال</option><option value="admin" ${existing?.reason==="admin"?"selected":""}>قرار إداري</option><option value="other" ${existing?.reason==="other"?"selected":""}>أخرى</option></select></div><div style="flex:2"><label>ملاحظة القرار</label><input id="adjNote" value="${esc(existing?.note||"")}" placeholder="سبب قبول التسوية أو توضيحات إضافية"></div></div>
  <div><label for="adjDisposition">مصير الفرق</label><select id="adjDisposition" onchange="adjPreview()"><option value="refund">إرجاع المبلغ</option><option value="carry" ${existing?.carryMonth?"selected":""}>ترحيل الفرق كتسبيق — ${esc(carryMonth)}</option></select></div>
- <div id="adjPreview">${adjustmentPreviewHTML(baseDue,+p.a||0,days,g?.r||0,existing?.carryMonth)}</div>
+ <div id="adjPreview">${adjustmentPreviewHTML(baseDue,+p.a||0,days,emciaGroupRate(g,m)||0,existing?.carryMonth)}</div>
  <button ${settled?"disabled":""} onclick="saveExceptionalAdjustment()">${existing?"تحديث التسوية":"اعتماد التسوية"}</button></div>`:`${gid&&sid?`<div class="card"><p class="muted">${payments.length?"اختر الأداء الذي تريد تسويته.":"لا توجد أداءات مسجلة لهذا المتعلم في الفوج والشهر المحددين."}</p></div>`:""}`}
  <div class="card"><h3>آخر التسويات الاستثنائية</h3><div class="emcia-sticky-table-scroll emcia-adjustments-history" tabindex="0" aria-label="آخر التسويات الاستثنائية"><table><tr><th>التاريخ</th><th class="emcia-sticky-identity" scope="col">المتعلم</th><th>الفوج</th><th>الشهر</th><th>الأيام المحتسبة</th><th>المؤدى أصلاً</th><th>المستحق بعد التسوية</th><th>المسترجع</th><th>التسبيق المرحّل</th></tr>${db.adj.slice().reverse().slice(0,50).map(x=>`<tr><td>${esc(x.date)}</td><td class="emcia-sticky-identity">${esc(objName(by(db.s,x.sid)))}</td><td>${esc(groupCompactName(by(db.g,x.gid)))}</td><td>${esc(x.month)}</td><td>${x.countedDays}/28</td><td>${money(x.originalPaid)}</td><td>${money(x.approvedDue)}</td><td>${money(x.refund)}</td><td>${x.carryMonth?money(x.carriedAmount)+" — "+esc(x.carryMonth):"—"}</td></tr>`).join("")}</table></div></div>`;
 }
 function adjustmentPreviewHTML(baseDue,paid,days,rate,carry=false){
  days=Math.max(0,Math.min(28,+days||0));baseDue=+baseDue||0;paid=+paid||0;rate=+rate||0;
- let daily=baseDue/28,approved=daily*days,refund=Math.max(0,paid-approved),net=Math.max(0,paid-refund),teacher=net*rate/100,emcia=net-teacher;
+ let daily=baseDue/28,approved=daily*days,refund=Math.max(0,paid-approved),net=Math.max(0,paid-refund),teacher=net*emciaExactTeacherRate(rate),emcia=net-teacher;
  return `<div class="grid" style="margin-top:12px"><div class="card"><div class="muted">القيمة اليومية ÷ 28</div><div class="kpi">${money(daily)}</div></div><div class="card"><div class="muted">المستحق بعد التسوية</div><div class="kpi">${money(approved)}</div></div><div class="card"><div class="muted">${carry?"المبلغ المرحّل كتسبيق":"المبلغ المقترح إرجاعه"}</div><div class="kpi">${money(refund)}</div></div><div class="card"><div class="muted">المبلغ المخصص لشهر التسوية</div><div class="kpi">${money(net)}</div></div><div class="card"><div class="muted">مستحق الأستاذ بعد التسوية</div><div class="kpi">${money(teacher)}</div></div><div class="card"><div class="muted">حصة EMCIA بعد التسوية</div><div class="kpi">${money(emcia)}</div></div></div>`
 }
 function adjPreview(){
  let {g,m,p}=adjustmentContext();if(!p)return;
  let baseDue=adjustmentReferenceDue(p,g,m,adjustmentForPayment(p.id));
  let days=+($("#adjDays")?.value||0);
- $("#adjPreview").innerHTML=adjustmentPreviewHTML(baseDue,+p.a||0,days,+g?.r||0,$("#adjDisposition")?.value==="carry")
+ $("#adjPreview").innerHTML=adjustmentPreviewHTML(baseDue,+p.a||0,days,emciaGroupRate(g,m)||0,$("#adjDisposition")?.value==="carry")
 }
 function saveExceptionalAdjustment(){
  let {gid,sid,m,g,tid,p}=adjustmentContext();if(!p||!g)return alert("اختر الفوج والمتعلم والأداء");
@@ -3309,7 +3349,7 @@ function saveExceptionalAdjustment(){
  const approved=Math.round(baseDue*days/28*100)/100;
  const difference=Math.max(0,Math.round(((+p.a||0)-approved)*100)/100);
  const net=(+p.a||0)-difference,refund=carry?0:difference;
- const teacher=Math.round(net*emciaExactTeacherRate(g.r)*100)/100,emcia=Math.round((net-teacher)*100)/100;
+ const teacher=Math.round(net*emciaExactTeacherRate(emciaGroupRate(g,m))*100)/100,emcia=Math.round((net-teacher)*100)/100;
  let advance=null;
  if(carry){
   if(!difference)return alert("لا يوجد فرق لترحيله كتسبيق.");
@@ -3342,8 +3382,7 @@ function emciaTeacherLateCashRows(tid,m){
   const total=Number(p.a)||0;if(!(total>0))return;
   const factor=p.netAfterRefund==null?1:Math.max(0,Number(p.netAfterRefund)||0)/total;
   paymentAllocations(p).filter(a=>a.month&&a.month<m&&Number(a.amount)>0).forEach(a=>{
-   const ratio=Number(a.amount)/total*factor;
-   rows.push({sid:p.sid,gid:p.gid,receipt:p.receiptNo||p.receipt||p.number||"—",date:p.date,month:a.month,amount:Number(a.amount)*factor,teacher:p.adjustmentId&&p.allocationShares?.length?emciaMonthlyRecognizedParts(p,a.month).teacher:teacherDueOf(p)*ratio});
+   rows.push({sid:p.sid,gid:p.gid,receipt:p.receiptNo||p.receipt||p.number||"—",date:p.date,month:a.month,amount:Number(a.amount)*factor,teacher:emciaMonthlyRecognizedParts(p,a.month).teacher*Number(a.amount)/allocatedAmountForMonth(p,a.month)});
   });
  });
  return rows;
@@ -4109,7 +4148,7 @@ function teacherfile(){
  <div class="card"><h3>${esc(objName(teacher))}</h3><div class="grid"><div><b>عدد الأفواج:</b> ${groups.length}</div><div><b>عدد المتعلمين الفريدين:</b> ${students.size}</div><div><b>التسجيلات النشطة:</b> ${ens.length}</div><div><b>الحصص الأسبوعية:</b> ${sch.length}</div></div></div><div class="grid"><div class="card"><div class="muted">غيابات الأستاذ</div><div class="kpi">${tabs.length}</div></div><div class="card"><div class="muted">في انتظار التعويض / غير معوضة</div><div class="kpi">${pending}</div></div><div class="card"><div class="muted">تم تعويضها</div><div class="kpi">${madeup}</div></div></div>
  <div class="card"><h3>غيابات الأستاذ والتعويض</h3>${tabs.length?`<table><tr><th>التاريخ</th><th>الفوج</th><th>الحصة</th><th>الحالة</th><th>ملاحظة</th></tr>${tabs.map(r=>{let s=by(db.sch,r.sid),g=s?by(db.g,s.gid):null;return`<tr><td>${r.date}</td><td>${esc(g?.linkCode||g?.n||"—")}</td><td>${esc(s?.start||"")}–${esc(s?.end||"")}</td><td>${teacherMakeupStatus(r)}</td><td>${esc(r.note||"—")}</td></tr>`}).join("")}</table>`:"<p class='muted'>لا توجد غيابات مسجلة للأستاذ في الفترة المحددة.</p>"}</div>
  <div class="grid"><div class="card"><div class="muted">استحقاقات أفواجه</div><div class="kpi">${money(due)}</div></div><div class="card"><div class="muted">المبالغ المحصلة</div><div class="kpi">${money(gross)}</div></div><div class="card"><div class="muted">مستحق الأستاذ</div><div class="kpi">${money(teacherDue)}</div></div><div class="card"><div class="muted">مساهمة الأفواج في EMCIA</div><div class="kpi">${money(emcia)}</div></div><div class="card"><div class="muted">المتبقي للتحصيل</div><div class="kpi">${money(remain)}</div></div><div class="card"><div class="muted">نسبة التحصيل</div><div class="kpi">${rate.toFixed(1)}%</div></div></div>
- <div class="card"><h3>الأفواج والمتعلمون</h3>${groups.length?`<table><tr><th>الفوج</th><th>عدد المسجلين</th><th>الواجب الشهري</th><th>حصة الأستاذ</th><th>حصة EMCIA</th></tr>${groups.map(g=>{let n=db.e.filter(e=>emciaEnrollmentDate(e,today())&&e.gid===g.id).length;return`<tr><td>${esc(g.n)}</td><td>${n}</td><td>${money(g.f)}</td><td>${money((+g.f||0)*(+g.r||0)/100)}</td><td>${money((+g.f||0)*(100-(+g.r||0))/100)}</td></tr>`}).join("")}</table>`:"<p>لا توجد أفواج نشطة.</p>"}</div>
+ <div class="card"><h3>الأفواج والمتعلمون</h3>${groups.length?`<table><tr><th>الفوج</th><th>عدد المسجلين</th><th>الواجب الشهري</th><th>حصة الأستاذ</th><th>حصة EMCIA</th></tr>${groups.map(g=>{let n=db.e.filter(e=>emciaEnrollmentDate(e,today())&&e.gid===g.id).length;const rate=emciaExactTeacherRate(emciaGroupRate(g,m||nowMonth()));return`<tr><td>${esc(g.n)}</td><td>${n}</td><td>${money(g.f)}</td><td>${money((+g.f||0)*rate)}</td><td>${money((+g.f||0)*(1-rate))}</td></tr>`}).join("")}</table>`:"<p>لا توجد أفواج نشطة.</p>"}</div>
  <div class="card"><h3>استعمال الزمن الأسبوعي</h3>${sch.length?`<table><tr><th>اليوم</th><th>الوقت</th><th>الفوج</th><th>القاعة</th></tr>${sch.map(x=>{let g=by(db.g,x.gid),r=by(db.rooms,x.rid);return`<tr><td>${x.day}</td><td>${x.start}–${x.end}</td><td>${esc(g?g.n:"—")}</td><td>${esc(r?r.n:"—")}</td></tr>`}).join("")}</table>`:"<p>لا توجد حصص مبرمجة.</p>"}</div>
  <div class="card"><h3>الحضور في أفواج الأستاذ — ${m}</h3><p><b>الحصص التي سُجل فيها حضور:</b> ${days} | <b>حاضر:</b> ${ac.present} | <b>غائب:</b> ${ac.absent} | <b>متأخر:</b> ${ac.late} | <b>بعذر:</b> ${ac.excused}</p></div>
  ${emciaAccountsHTML(m,{tid,shares:true})}
@@ -4851,7 +4890,7 @@ function teacherExportData(tid,m){
    const relevant=db.e.filter(e=>e.sid===r.sid&&e.gid===g.id&&e.billingMode!=="session"&&emciaEnrollmentMonth(e,m)&&!(e.end&&e.end.slice(0,7)===m&&e.stopMonthCharge!=="yes")).filter(e=>e.active!==false||!db.e.some(other=>other!==e&&other.sid===e.sid&&other.gid===e.gid&&other.active!==false&&emciaEnrollmentMonth(other,m)));
    const planned=relevant.reduce((a,e)=>{
     const terms=emciaMonthlyTerms(g,e,m),discount=activeDiscount(e,m),base=Math.max(0,terms.base);
-    a.gross+=base*(Number(g.r)||0)/100;
+    a.gross+=base*emciaExactTeacherRate(emciaGroupRate(g,m));
     a.discount+=(discount?.teacher||0)*terms.factor;
     return a;
    },{gross:0,discount:0});
@@ -5159,7 +5198,7 @@ function emciaRepricePayments(state,split){
   if(p.adjustmentId||state.adj?.some(x=>x.pid===p.id))continue;
   const g=state.g.find(g=>g.id===p.gid);if(!g||g.r==null)continue;
   let td=0,ed=0,credit=0;
-  const allocations=p.type==='composite'&&p.allocations?.length?p.allocations:[{month:p.allocMonth||p.receiptMonth,amount:Number(p.netAfterRefund??p.a)||0}];
+  const allocations=p.allocations?.length?p.allocations:[{month:p.allocMonth||p.receiptMonth,amount:Number(p.netAfterRefund??p.a)||0}];
   for(const a of allocations){
    const e=emciaBillingEnrollment(state.e,p.sid,p.gid,a.month,p.enrollmentId);if(!e)continue;
    const amount=Number(a.amount)||0,key=e.id+'|'+a.month,previous=totals.get(key)||0;
@@ -5175,8 +5214,26 @@ function emciaRepricePayments(state,split){
   p.d=Math.round(td*100)/100;p.e=Math.round(ed*100)/100;p.creditAmount=Math.round(credit*100)/100;
  }
 }
+function emciaGroupRate(group,month,mode="monthly"){
+ const history=group?.rateHistory||[];
+ let rate=group?.r, effective="";
+ for(const entry of history){
+  if(entry.month<=month&&entry.month>=effective&&entry[mode]!=null){
+   effective=entry.month;
+   rate=entry[mode];
+  }
+ }
+ return rate;
+}
+function emciaExactTeacherRate(rate){
+ const n=Number(rate)||0;
+ // Existing 66.67% / 33.33% entries represent the conventional two-thirds / one-third split.
+ if(Math.abs(n-100*2/3)<0.02)return 2/3;
+ if(Math.abs(n-100/3)<0.02)return 1/3;
+ return n/100;
+}
 function cloudPaymentSplit(g,e,amount,month){
- const rate=Number(g?.r)||0,terms=emciaMonthlyTerms(g,e,month),base=e?.monthlySettlements?.length?terms.base:(Number(e?.fee==null?g?.f:e.fee)||0);
+ const rate=emciaExactTeacherRate(emciaGroupRate(g,month)),terms=emciaMonthlyTerms(g,e,month),base=e?.monthlySettlements?.length?terms.base:(Number(e?.fee==null?g?.f:e.fee)||0);
  if(e?.start&&month<e.start.slice(0,7)||e?.end&&!emciaEnrollmentMonth(e,month))return {teacher:0,emcia:0,due:0};
  let d=Number(e?.discountAmount)||0,dt=0,de=0;
  if(d&&month){
@@ -5192,13 +5249,13 @@ function cloudPaymentSplit(g,e,amount,month){
   if(bearer==='teacher')dt=d;
   else if(bearer==='emcia')de=d;
   else if(bearer==='half'){dt=d/2;de=d/2}
-  else if(bearer==='proportional'){if(!Number.isFinite(rate)||rate<0||rate>100)throw Error('نسبة الأستاذ غير صحيحة');dt=Math.round(d*rate)/100;de=d-dt}
+  else if(bearer==='proportional'){if(!Number.isFinite(rate)||rate<0||rate>1)throw Error('نسبة الأستاذ غير صحيحة');dt=Math.round(d*rate*100)/100;de=d-dt}
   else if(bearer==='custom'){dt=Number(e?.discountTeacher)||0;de=Number(e?.discountEmcia)||0}
  }
  d*=terms.factor;dt*=terms.factor;de*=terms.factor;
  const due=Math.max(0,base-d),scale=due>0?Math.min(1,(Number(amount)||0)/due):0;
- const teacher=Math.max(0,base*rate/100-dt)*scale;
- const emcia=Math.max(0,base*(100-rate)/100-de)*scale+(e?.end||terms.settlement?0:Math.max(0,(Number(amount)||0)-due));
+ const teacher=Math.max(0,base*rate-dt)*scale;
+ const emcia=Math.max(0,base*(1-rate)-de)*scale+(e?.end||terms.settlement?0:Math.max(0,(Number(amount)||0)-due));
  return {teacher,emcia,due};
 }
 /* Shared discount allocation preview: informational only, never rewrites settled receipts. */
