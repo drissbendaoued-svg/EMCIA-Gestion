@@ -5096,47 +5096,77 @@ const status=document.getElementById('authStatus'), say=t=>status.textContent=t;
 let started=false,token=null,userId=null,revision=0,dirty=false,saving=false,blocked=false,debounce=null;
 const cloudId='emcia-main', localKey='emcia_core_mobile';
 const authSessionKey='emcia_auth_session_v2';
-let refreshTimer=null;
+let refreshTimer=null,resumeTimer=null,refreshInFlight=null;
+function readAuthSession(){
+ try{return JSON.parse(sessionStorage.getItem(authSessionKey)||'null')}catch{return null}
+}
 function clearAuthSession(){
  try{sessionStorage.removeItem(authSessionKey)}catch(e){}
- if(refreshTimer){clearTimeout(refreshTimer);refreshTimer=null}
+ clearTimeout(refreshTimer);clearTimeout(resumeTimer);
+}
+function scheduleAuthRefresh(delay){
+ clearTimeout(refreshTimer);
+ refreshTimer=setTimeout(()=>renewAuthSession().catch(()=>{}),delay);
+}
+function scheduleExistingAuthRefresh(expiresAt){
+ scheduleAuthRefresh(Math.max(10000,expiresAt-Date.now()-120000));
 }
 function saveAuthSession(data){
  if(!data?.access_token||!data?.refresh_token||!data?.user?.id)return;
- const expiresAt=Date.now()+Math.max(60,Number(data.expires_in)||3600)*1000;
+ const expiresAt=Date.now()+(Number(data.expires_in)||3600)*1000;
  try{sessionStorage.setItem(authSessionKey,JSON.stringify({access_token:data.access_token,refresh_token:data.refresh_token,user:data.user,user_id:data.user.id,expiresAt}))}catch(e){}
- if(refreshTimer)clearTimeout(refreshTimer);
- refreshTimer=setTimeout(()=>{renewAuthSession().catch(()=>{})},Math.max(10000,expiresAt-Date.now()-120000));
+ scheduleExistingAuthRefresh(expiresAt);
 }
-function scheduleExistingAuthRefresh(expiresAt){
- if(refreshTimer)clearTimeout(refreshTimer);
- refreshTimer=setTimeout(()=>{renewAuthSession().catch(()=>{})},Math.max(10000,expiresAt-Date.now()-120000));
-}
-async function renewAuthSession(){
- let saved;try{saved=JSON.parse(sessionStorage.getItem(authSessionKey)||'null')}catch(e){}
- if(!saved?.refresh_token)return null;
- try{
-  const data=await request(api+'/auth/v1/token?grant_type=refresh_token',{method:'POST',headers:{apikey:key,'Content-Type':'application/json'},body:JSON.stringify({refresh_token:saved.refresh_token})});
-  if(!data?.access_token||!data?.user?.id||data.user.id!==saved.user_id)throw Error('جلسة غير صالحة');
-  token=data.access_token;saveAuthSession(data);return data;
- }catch(error){clearAuthSession();throw error}
+function renewAuthSession(){
+ if(refreshInFlight)return refreshInFlight;
+ const saved=readAuthSession();
+ if(!saved?.refresh_token)return Promise.resolve(null);
+ const stillCurrent=()=>readAuthSession()?.refresh_token===saved.refresh_token;
+ refreshInFlight=(async()=>{
+  try{
+   const data=await request(api+'/auth/v1/token?grant_type=refresh_token',{method:'POST',keepalive:true,headers:{apikey:key,'Content-Type':'application/json'},body:JSON.stringify({refresh_token:saved.refresh_token})});
+   if(!stillCurrent())return null;
+   if(!data?.user?.id||data.user.id!==saved.user_id){clearAuthSession();throw Error('جلسة غير صالحة');}
+   if(!data.access_token||!data.refresh_token)throw Error('تعذر تجديد جلسة الدخول');
+   token=data.access_token;saveAuthSession(data);return data;
+  }catch(error){
+   if(stillCurrent()){
+    const expired=[401,403].includes(error.status)||['refresh_token_not_found','refresh_token_already_used','session_not_found','session_expired','invalid_grant'].includes(error.code);
+    if(expired)clearAuthSession();
+    else if(started)scheduleAuthRefresh(15000);
+   }
+   throw error;
+  }finally{refreshInFlight=null}
+ })();
+ return refreshInFlight;
 }
 async function resumeAuthSession(){
- if(/type=(recovery|invite|signup|magiclink)/.test(location.hash)||location.hash.includes('error='))return;
- let saved;try{saved=JSON.parse(sessionStorage.getItem(authSessionKey)||'null')}catch(e){}
+ if(started||/type=(recovery|invite|signup|magiclink)/.test(location.hash)||location.hash.includes('error='))return;
+ const saved=readAuthSession(),login=document.getElementById('emcia-login-submit');
  if(!saved?.refresh_token)return;
+ if(login.disabled){resumeTimer=setTimeout(resumeAuthSession,3000);return;}
+ login.disabled=true;
  document.body.classList.add('emcia-session-resuming');
  try{
-  // A valid access token preserves the existing Supabase session without re-authentication.
-  if(saved.access_token&&saved.user?.id&&saved.expiresAt>Date.now()+120000){
-   scheduleExistingAuthRefresh(saved.expiresAt);
-   await enter(saved.user,saved.access_token);
-  }else{
-   const data=await renewAuthSession();
-   if(data)await enter(data.user,data.access_token);
+  if(saved.access_token&&saved.user?.id&&saved.expiresAt>Date.now()){
+   try{
+    await enter(saved.user,saved.access_token);
+    if(started)scheduleExistingAuthRefresh(saved.expiresAt);
+    return;
+   }catch(error){if(error.status!==401)throw error;}
   }
- }catch(error){say('تعذرت استعادة الجلسة. يرجى تسجيل الدخول.')}
- finally{document.body.classList.remove('emcia-session-resuming');document.documentElement.classList.remove('emcia-early-resume')}
+  const data=await renewAuthSession();
+  if(data)await enter(data.user,data.access_token);
+ }catch(error){
+  if(readAuthSession()?.refresh_token){
+   say('تعذر الاتصال مؤقتاً. ستتم إعادة محاولة استعادة الجلسة تلقائياً.');
+   resumeTimer=setTimeout(resumeAuthSession,5000);
+  }else say('انتهت الجلسة. يرجى تسجيل الدخول مجدداً.');
+ }finally{
+  login.disabled=false;
+  document.body.classList.remove('emcia-session-resuming');
+  document.documentElement.classList.remove('emcia-early-resume');
+ }
 }
 
 const cloudUrl=api+'/rest/v1/emcia_cloud_state';
@@ -5415,7 +5445,7 @@ window.EMCIA_CLOUD_SYNC={
 async function request(url,options){
  const response=await fetch(url,options);
  const body=await response.json().catch(()=>({}));
- if(!response.ok)throw Error(body.msg||body.error_description||body.message||body.error||('HTTP '+response.status));
+ if(!response.ok)throw Object.assign(Error(body.msg||body.error_description||body.message||body.error||('HTTP '+response.status)),{status:response.status,code:body.error_code||body.code||body.error});
  return body;
 }
 async function enter(user,accessToken){
@@ -5433,7 +5463,7 @@ async function enter(user,accessToken){
   }
   localStorage.setItem(localKey,JSON.stringify(cloud.payload||{}));
   cloudStatus('☁️ متصل بنظام EMCIA — '+(profile.display_name||profile.role));
- }catch(e){started=false;say('تعذر تحميل البيانات السحابية، ولن يفتح التطبيق منعًا لفقدان التغييرات: '+e.message);return;}
+ }catch(e){started=false;throw e;}
  const source=document.getElementById('emcia-app-source');
  if(!source)throw Error('تعذر العثور على كود التطبيق.');
  try{const script=document.createElement('script');script.textContent=source.textContent;document.body.appendChild(script);document.body.classList.add('emcia-authorized');if(typeof enterApp==='function')enterApp();}catch(error){started=false;say('تعذر فتح واجهة التطبيق: '+error.message);return;}

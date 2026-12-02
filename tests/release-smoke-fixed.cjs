@@ -16,15 +16,26 @@ for(const alias of ['index.html','EMCIA_Integrated_Release_Candidate.html','EMCI
  assert.equal(target.pathname,'/emcia.html');assert.equal(target.searchParams.get('v'),'2026.11.17.2');assert.equal(target.searchParams.get('request'),'example');assert.equal(target.hash,'#access_token=test&type=recovery');
 }
 
-function createDOM(){
+function createDOM(auth={}){
  const vc=new VirtualConsole();vc.on('jsdomError',e=>errors.push(e.message));
  const dom=new JSDOM(html,{url:'https://emcia.invalid/emcia.html',runScripts:'dangerously',pretendToBeVisual:true,virtualConsole:vc,beforeParse(w){
   const RuntimeDate=w.Date;w.Date=class extends RuntimeDate{constructor(...args){super(...(args.length?args:['2026-11-14T12:00:00Z']))}static now(){return new RuntimeDate('2026-11-14T12:00:00Z').getTime()}};
+  if(auth.saved){
+   w.sessionStorage.setItem('emcia_auth_session_v2',JSON.stringify({user:{id:'test-user'},user_id:'test-user',access_token:'old-access',refresh_token:'old-refresh',expiresAt:w.Date.now()+auth.remaining}));
+   const setTimeout=w.setTimeout.bind(w);
+   w.setTimeout=(callback,delay,...args)=>setTimeout(callback,delay===5000?10:delay,...args);
+  }
   w.matchMedia=()=>({matches:false,addEventListener(){},removeEventListener(){}});w.confirm=()=>true;w.alert=x=>alerts.push(x);w.prompt=()=>null;
   w.fetch=async(url,options={})=>{
    const u=new URL(url);assert.equal(u.hostname,'gfhmkijxiinoqkxhicza.supabase.co');
    let out=[];
-   if(u.pathname==='/auth/v1/token')out={access_token:'test-only',refresh_token:'test-refresh',expires_in:3600,user:{id:'test-user'}};
+   if(u.pathname==='/auth/v1/token'&&u.searchParams.get('grant_type')==='refresh_token'){
+    auth.refreshCalls=(auth.refreshCalls||0)+1;
+    if(auth.revoked)return {ok:false,status:400,json:async()=>({error_code:'refresh_token_not_found'})};
+    if(auth.interrupt&&auth.refreshCalls===1)throw new TypeError('Temporary outage');
+    out={access_token:'test-only',refresh_token:'rotated-refresh',expires_in:3600,user:{id:'test-user'}};
+   }
+   else if(u.pathname==='/auth/v1/token')out={access_token:'test-only',refresh_token:'test-refresh',expires_in:3600,user:{id:'test-user'}};
    else if(u.pathname.endsWith('/emcia_daily_payment_reminders'))out=reminders.filter(x=>u.searchParams.get('reminder_date')==='eq.'+x.reminder_date);
    else if(u.pathname.endsWith('/rpc/emcia_mark_daily_payment_reminder')){const body=JSON.parse(options.body);let row=reminders.find(x=>x.student_id===body.p_student_id&&x.reminder_date===body.p_date);if(!row){row={student_id:body.p_student_id,reminder_date:body.p_date,actor_name:role,created_at:new Date().toISOString()};reminders.push(row)}out=[row];}
    else if(u.pathname.endsWith('/rpc/emcia_load_state_v2'))out={operational:op,financial:['director','accountant'].includes(role)?fin:null};
@@ -52,6 +63,16 @@ function createDOM(){
 async function login(dom){const w=dom.window,d=w.document;d.querySelector('#authEmail').value='test@example.invalid';d.querySelector('#authPassword').value='test-password';d.querySelector('#authForm').dispatchEvent(new w.Event('submit',{cancelable:true}));for(let i=0;i<100&&!d.body.classList.contains('emcia-authorized');i++)await wait(10);assert.ok(d.body.classList.contains('emcia-authorized'),d.querySelector('#authStatus').textContent);return w}
 async function saved(w){for(let i=0;i<120&&!w.document.querySelector('#emcia-cloud-status')?.textContent.includes('تم الحفظ');i++)await wait(10);assert.match(w.document.querySelector('#emcia-cloud-status').textContent,/تم الحفظ/)}
 (async()=>{
+ for(const auth of [{saved:true,remaining:60000},{saved:true,remaining:-1,interrupt:true},{saved:true,remaining:-1,revoked:true}]){
+  const resumed=createDOM(auth),doc=resumed.window.document;
+  try{
+   for(let i=0;i<100&&!doc.body.classList.contains('emcia-authorized')&&!doc.querySelector('#authStatus').textContent.includes('يرجى تسجيل الدخول مجدداً');i++)await wait(10);
+   const saved=JSON.parse(resumed.window.sessionStorage.getItem('emcia_auth_session_v2'));
+   assert.equal(doc.body.classList.contains('emcia-authorized'),!auth.revoked);
+   assert.equal(saved?.refresh_token,auth.revoked?undefined:auth.interrupt?'rotated-refresh':'old-refresh');
+   assert.equal(auth.refreshCalls||0,auth.revoked?1:auth.interrupt?2:0);
+  }finally{resumed.window.close()}
+ }
  let dom=createDOM(),w=await login(dom),d=w.document;
  try{
   assert.equal(d.querySelector('#emcia-release').textContent,'2026.11.17.2');
