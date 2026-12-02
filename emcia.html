@@ -3815,17 +3815,37 @@ function rcBuildReport(){
  let ok=true;
  let type=$("#rcType").value,m=$("#rcMonth").value||nowMonth(),teacherEl=$("#rcTeacher"),tid=teacherEl?teacherEl.value:"";
  if(type==="inactiveStudents"){
+  const groupSummary=new Map();
   const learners=db.s.filter(s=>s.active===false||s.studyStatus==="stopped").map(s=>{
    const enrollments=db.e.filter(e=>e.sid===s.id);
    const lastStop=enrollments.filter(e=>e.end&&e.active===false).sort((a,b)=>b.end.localeCompare(a.end))[0];
    const joined=s.joined||enrollments.map(e=>e.start).filter(Boolean).sort()[0];
    const groups=[...new Set(enrollments.map(e=>by(db.g,e.gid)?.n).filter(Boolean))];
+   for(const gid of new Set(enrollments.map(e=>e.gid).filter(Boolean))){
+    const group=by(db.g,gid);
+    const latest=enrollments.filter(e=>e.gid===gid).sort((a,b)=>(b.start||"").localeCompare(a.start||""))[0];
+    const stats=groupSummary.get(gid)||{name:group?.n||"—",count:0,impact:0};
+    stats.count++;
+    if(group&&latest.active===false&&latest.end&&latest.billingMode!=="session"){
+     stats.impact+=Math.max(0,(Number(group.f)||0)-(activeDiscount(latest,latest.end.slice(0,7))?.amount||0));
+    }
+    groupSummary.set(gid,stats);
+   }
    return {name:objName(s),joined,groups,date:s.stoppedOn||lastStop?.end||"",reason:s.stopReason||lastStop?.endReason||""};
   }).sort((a,b)=>b.date.localeCompare(a.date)||a.name.localeCompare(b.name));
+  const groupRows=[...groupSummary.values()].sort((a,b)=>b.count-a.count||a.name.localeCompare(b.name));
+  const currentMonth=emciaLocalDay().slice(0,7);
+  const summary="<h3>ملخص التوقفات</h3>"+rcTable(["المؤشر","القيمة"],[
+   ["إجمالي المتعلمين غير النشطين",learners.length],
+   ["التوقفات المسجلة هذا الشهر",learners.filter(s=>s.date.startsWith(currentMonth)).length],
+   ["حالات دون سبب مسجل",learners.filter(s=>!s.reason.trim()).length],
+   ["الواجبات الشهرية غير المحصلة (تقدير)",money(groupRows.reduce((sum,g)=>sum+g.impact,0))]
+  ])+"<h3>التوزيع حسب الفوج</h3>"+rcTable(["الفوج","عدد المتوقفين","الواجب الشهري المقدر"],groupRows.map(g=>[esc(g.name),g.count,money(g.impact)]))+
+  '<p class="muted">يُحسب المتعلم مرة واحدة في الإجمالي، وقد يظهر في أكثر من فوج. التقدير مبني على الواجب الحالي للفوج بعد التخفيض عند التوقف، ويشمل التسجيلات الشهرية المنتهية ذات التاريخ.</p><h3>تفاصيل التوقفات</h3>';
   const headers=["اسم المتعلم","الأفواج","تاريخ التسجيل","تاريخ التوقف","سبب التوقف"];
   const rows=learners.map(s=>[esc(s.name),s.groups.map(esc).join("<br>")||"—",esc(s.joined||"—"),esc(s.date||"—"),esc(s.reason||"—")]);
   const styles='<style>@media screen{.emcia-inactive-report{overflow-x:auto}.emcia-inactive-report table{table-layout:auto;min-width:100%}.emcia-inactive-report :is(th,td):first-child{width:auto;min-width:0;max-width:none;white-space:nowrap}.emcia-inactive-report :is(th,td):nth-child(3),.emcia-inactive-report :is(th,td):nth-child(4){white-space:nowrap}}</style>';
-  rcSetReport("تقرير المتعلمين غير النشطين",styles+'<div class="emcia-inactive-report">'+rcTable(headers,rows.length?rows:[["لا يوجد متعلمون غير نشطين.","—","—","—","—"]])+'</div>');
+  rcSetReport("تقرير المتعلمين غير النشطين",styles+summary+'<div class="emcia-inactive-report">'+rcTable(headers,rows.length?rows:[["لا يوجد متعلمون غير نشطين.","—","—","—","—"]])+'</div>');
  }else if(type==="expenseStatement"){
   if(!emciaCanViewManagement()){rcClearPreview("هذا الكشف متاح للإدارة والمحاسبة فقط.");return false}
   rcSetReport("كشف مصاريف المؤسسة — "+emciaReportMonthLabel(m),emciaExpenseStatementHTML(m));
