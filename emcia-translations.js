@@ -1,5 +1,6 @@
 // Arabic source text followed by French and English interface translations.
 window.EMCIA_TRANSLATIONS = [
+  ["يحتاج إلى حصة تعويضية","Séance de rattrapage nécessaire","Makeup lesson needed"],
   ["سجل الأداءات","Historique des paiements","Payment history"],
   ["تسبيقات سابقة تخص هذا الشهر","Avances antérieures affectées à ce mois","Prior advances allocated to this month"],
   ["الباقي بعد تسوية التسبيقات","Solde après régularisation des avances","Balance after reconciling advances"],
