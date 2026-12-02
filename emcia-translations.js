@@ -1,5 +1,8 @@
 // Arabic source text followed by French and English interface translations.
 window.EMCIA_TRANSLATIONS = [
+  ["تسبيقات محجوزة لأشهر مقبلة","Avances réservées aux mois suivants","Advances reserved for future months"],
+  ["الباقي بعد خصم التسبيقات","Solde après déduction des avances","Balance after deducting advances"],
+  ["الباقي الأول هو المداخيل ناقص المصاريف. تُطرح منه التسبيقات المقبوضة خلال الشهر والمخصصة لأشهر مقبلة، ثم الادخار المخصص. يُحدّد المبلغ المتاح للادخار بعد مطابقة الالتزامات غير المؤداة.","Le premier solde correspond aux recettes moins les dépenses. Il est ensuite diminué des avances reçues ce mois pour les mois suivants, puis de l’épargne affectée. Le montant disponible dépend du rapprochement des engagements impayés.","The first balance is income less expenses. Advances received this month for future months are deducted, followed by savings allocations. Available savings depend on reconciling outstanding commitments."],
   ["أداءات الأساتذة","Versements aux enseignants","Teacher payments"],
   ["المبالغ المستلمة فعلياً حسب تاريخ الصرف","Montants effectivement versés selon la date de paiement","Amounts actually paid by payment date"],
   ["قيد التسوية:","Règlement en attente :","Settlement pending:"],
