@@ -1277,9 +1277,17 @@ function emciaFinanceOperationsPlaceholder(){
  const pendingTeachers=db.t.filter(t=>teachingIds.has(t.id)&&!teacherSettlement(t.id,m));
  const allocated=db.sv.filter(x=>emciaAccountingMonth(x)===m).reduce((s,x)=>s+(Number(x.a)||0),0);
  const eligible=m>="2026-11";
- const allocations=receipts.filter(x=>x.kind==="monthly").flatMap(x=>paymentAllocations(x.p).map(a=>({month:a.month,amount:(Number(a.amount)||0)*(x.p.netAfterRefund==null?1:(Number(x.p.a)>0?Math.max(0,Number(x.p.netAfterRefund))/Number(x.p.a):0))})));
+ const monthlyAllocations=p=>{
+  const netFactor=p.netAfterRefund==null?1:(Number(p.a)>0?Math.max(0,Number(p.netAfterRefund))/Number(p.a):0);
+  return paymentAllocations(p).map(a=>({month:a.month,amount:(Number(a.amount)||0)*netFactor}));
+ };
+ const allocations=receipts.filter(x=>x.kind==="monthly").flatMap(x=>monthlyAllocations(x.p));
  const advances=allocations.filter(x=>x.month>m).reduce((s,x)=>s+x.amount,0);
- const savingsBase=preliminary-advances;
+ const releasedAdvances=db.p.filter(p=>{
+  const received=p.receiptMonth||(p.date||"").slice(0,7);
+  return !p.voidedAt&&!p.cancelledAt&&received&&received<m;
+ }).flatMap(monthlyAllocations).filter(x=>x.month===m).reduce((sum,x)=>sum+x.amount,0);
+ const savingsBase=preliminary-advances+releasedAdvances;
  const unallocated=savingsBase-allocated;
  const arrears=allocations.filter(x=>x.month<m).reduce((s,x)=>s+x.amount,0);
  const current=allocations.filter(x=>x.month===m).reduce((s,x)=>s+x.amount,0);
@@ -1295,9 +1303,10 @@ function emciaFinanceOperationsPlaceholder(){
  '<div class="card emcia-flow-card emcia-flow-expense">مجموع المصاريف المسجلة<bdi class="emcia-finance-amount">'+money(expenses)+'</bdi></div>'+
  '<div class="card emcia-flow-balance">الباقي قبل الادخار<bdi class="emcia-finance-amount">'+money(preliminary)+'</bdi></div>'+
  '<div class="card emcia-flow-card">تسبيقات محجوزة لأشهر مقبلة<bdi class="emcia-finance-amount">'+money(advances)+'</bdi></div>'+
- '<div class="card emcia-flow-balance">الباقي بعد خصم التسبيقات<bdi class="emcia-finance-amount">'+money(savingsBase)+'</bdi></div>'+
+ '<div class="card emcia-flow-card emcia-flow-income">تسبيقات سابقة تخص هذا الشهر<bdi class="emcia-finance-amount">'+money(releasedAdvances)+'</bdi></div>'+
+ '<div class="card emcia-flow-balance">الباقي بعد تسوية التسبيقات<bdi class="emcia-finance-amount">'+money(savingsBase)+'</bdi></div>'+
  '<div class="card emcia-flow-balance emcia-savings-balance">الباقي بعد الادخار المخصص<bdi class="emcia-finance-amount">'+money(unallocated)+'</bdi></div></div>'+
- '<p class="muted">الباقي الأول هو المداخيل ناقص المصاريف. تُطرح منه التسبيقات المقبوضة خلال الشهر والمخصصة لأشهر مقبلة، ثم الادخار المخصص. يُحدّد المبلغ المتاح للادخار بعد مطابقة الالتزامات غير المؤداة.</p>'+
+ '<p class="muted">الباقي الأول هو المداخيل ناقص المصاريف. تُطرح التسبيقات المخصصة لأشهر مقبلة وتُضاف التسبيقات السابقة المخصصة للشهر المختار. بعد ذلك يُطرح الادخار المخصص.</p>'+
  '<div class="card"><h3>تسوية السيولة للادخار</h3><p class="muted">'+(eligible?'الادخار ممكن ابتداءً من نونبر 2026 عند ثبوت السيولة.':'الشهر المختار سابق لبداية الادخار في نونبر 2026.')+' لا تُرحّل مداخيل أكتوبر تلقائيًا كفائض ادخار.</p><div class="row" style="gap:10px;align-items:stretch">'+card("رصيد الصندوق والبنك","—","بانتظار المطابقة")+card("مستحقات الأساتذة غير المؤداة","—","بانتظار التحقق من الأداءات")+card("التزامات غير مؤداة","—","بانتظار مراجعة الاستحقاقات")+'</div><p><b>السيولة الحرة القابلة للادخار: '+(eligible?(unallocated>0?'تحتاج إلى مطابقة الالتزامات':'لا يوجد فائض وفق الحركة المسجلة'):'غير مؤهلة')+'</b></p><p class="muted">هذه عناصر تسوية غير مكتملة، ولا تدخل تلقائيًا في حساب الباقي أعلاه.</p></div>'+
  '<h3 class="emcia-flow-section">تدبير الاحتياطي والادخار</h3>'+
  '<div class="row" style="gap:10px;align-items:stretch">'+emciaReserveFundHTML("low","احتياطي الركود")+emciaReserveFundHTML("dev","احتياطي الإصلاح والتجهيز")+'</div>'+
