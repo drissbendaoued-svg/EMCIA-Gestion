@@ -4242,7 +4242,7 @@ function emciaRenderDailyPayments(){
   const sid=esc(JSON.stringify(row.sid));
   const payment=gids.length>1?'<select id="daily-pay-'+esc(row.sid)+'" aria-label="'+('فوج الأداء')+'">'+gids.map(gid=>'<option value="'+esc(gid)+'">'+esc(by(db.g,gid)?.n||gid)+'</option>').join('')+'</select>':'';
   const payArg=gids.length>1?'document.getElementById('+esc(JSON.stringify('daily-pay-'+row.sid))+').value':esc(JSON.stringify(gids[0]));
-  return '<tr><td>'+esc(row.first)+'</td><td class="emcia-sticky-identity">'+esc(objName(row.student))+(row.present?'<br><small>'+('حاضر')+'</small>':'')+'</td><td>'+row.sessions.map(s=>esc(by(db.g,s.gid)?.n||'')+' — '+esc(s.start)+'–'+esc(s.end)).join('<br>')+'</td><td>'+row.details.map(x=>esc(by(db.g,x.gid)?.n||'')+' · '+esc(x.month)+' · '+(x.previous?'متأخرات سابقة':x.paid>0?'أداء جزئي':'غير مؤدى')+'<br>'+('المستحق')+': '+money(x.due)+' / '+('المؤدى')+': '+money(x.paid)+' / '+('المتبقي')+': '+money(x.remaining)).join('<hr>')+'</td><td><b>'+money(row.remaining)+'</b></td><td>'+payment+'<div class="actions"><button onclick="emciaDailyPay('+sid+','+payArg+')">'+('تسجيل الأداء')+'</button><button '+(reminder||!ready||date!==emciaLocalDay()||emciaDailyReminderBusy.has(row.sid)?'disabled':'')+' onclick="emciaMarkDailyReminder('+sid+')">'+(reminder?'تم التذكير':emciaDailyReminderBusy.has(row.sid)?'جار الحفظ…':!ready?'جار التحقق…':'تم التذكير')+'</button></div>'+(reminder?'<small>'+esc(reminder.actor_name)+' · '+esc(time(reminder.created_at))+'</small>':'')+'</td></tr>';
+  return '<tr><td>'+esc(row.first)+'</td><td class="emcia-sticky-identity">'+esc(objName(row.student))+(row.present?'<br><small>'+('حاضر')+'</small>':'')+'</td><td>'+row.sessions.map(s=>'<div class="emcia-daily-payment-session">'+esc(by(db.g,s.gid)?.n||'')+'<br><bdi>'+esc(s.start)+'–'+esc(s.end)+'</bdi></div>').join('')+'</td><td>'+row.details.map(x=>esc(by(db.g,x.gid)?.n||'')+' · '+esc(x.month)+' · '+(x.previous?'متأخرات سابقة':x.paid>0?'أداء جزئي':'غير مؤدى')+'<br>'+('المستحق')+': '+money(x.due)+' / '+('المؤدى')+': '+money(x.paid)+' / '+('المتبقي')+': '+money(x.remaining)).join('<hr>')+'</td><td><b>'+money(row.remaining)+'</b></td><td>'+payment+'<div class="actions"><button onclick="emciaDailyPay('+sid+','+payArg+')">'+('تسجيل الأداء')+'</button><button '+(reminder||!ready||date!==emciaLocalDay()||emciaDailyReminderBusy.has(row.sid)?'disabled':'')+' onclick="emciaMarkDailyReminder('+sid+')">'+(reminder?'تم التذكير':emciaDailyReminderBusy.has(row.sid)?'جار الحفظ…':!ready?'جار التحقق…':'تم التذكير')+'</button></div>'+(reminder?'<small>'+esc(reminder.actor_name)+' · '+esc(time(reminder.created_at))+'</small>':'')+'</td></tr>';
  }).join('')+'</tbody></table></div>':'<p class="muted">'+('لا توجد مستحقات شهرية مطابقة للاختيارات لدى متعلمي اليوم.')+'</p>');
 }
 setInterval(()=>{if(document.querySelector('#daily.page.active'))emciaLoadDailyReminders(window.dailyDate||emciaLocalDay(),true)},15000);
@@ -5658,9 +5658,15 @@ resumeAuthSession();
  .emcia-sticky-table-scroll>table{width:max-content;min-width:100%;border-collapse:separate;border-spacing:0}
  .emcia-sticky-identity{position:sticky!important;inset-inline-start:0!important;inset-inline-end:auto!important;z-index:2!important;background:#fff!important;box-shadow:-2px 0 4px #102a4322;min-width:105px}
  th.emcia-sticky-identity{z-index:3!important;background:#f1f5fa!important}
+ @media screen{
+  .emcia-sticky-table-scroll .emcia-sticky-identity{width:1%;min-width:0;max-width:18ch;overflow-wrap:break-word}
+  #daily .emcia-daily-payment-scroll .emcia-daily-payment-session bdi{white-space:nowrap}
+  #daily .emcia-daily-payment-scroll .emcia-daily-payment-session+.emcia-daily-payment-session{margin-top:4px}
+  #daily .emcia-daily-payment-scroll :is(th,td):nth-child(3){width:1%;min-width:12ch;max-width:21ch;overflow-wrap:break-word}
+ }
  @media screen and (min-width:851px) and (pointer:fine){
   #daily .emcia-daily-payment-scroll{max-height:64vh;overflow:auto;scrollbar-gutter:stable}
-  #daily .emcia-daily-payment-scroll>table{width:100%;min-width:800px}
+  #daily .emcia-daily-payment-scroll>table{width:100%;min-width:100%}
   #daily .emcia-daily-payment-scroll thead th{position:sticky;top:0;z-index:3;background:var(--card)}
   #daily .emcia-daily-payment-scroll thead .emcia-sticky-identity{z-index:4!important}
   #daily .emcia-daily-payment-scroll :is(th,td):is(:first-child,:nth-child(5)){width:1%;white-space:nowrap}
