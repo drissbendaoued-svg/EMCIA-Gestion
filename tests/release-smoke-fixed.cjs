@@ -71,6 +71,14 @@ async function saved(w){for(let i=0;i<120&&!w.document.querySelector('#emcia-clo
   assert.equal(w.eval("sessionAttendanceStatus(db.sch[1],'2026-11-14').marked"),1);
   assert.equal(w.eval("emciaCompletedFlexibleLessons(db.e[1],'2026-11').length"),1);
   select(2,'absent');assert.equal(w.eval("emciaCompletedFlexibleLessons(db.e[1],'2026-11').length"),0);
+  const secondLesson=()=>d.querySelector('.emcia-att-session[data-session-ref="m:m2"]');
+  const teacherStatus=secondLesson().querySelector('select[onchange*="emciaSetAttendanceTeacher"]');
+  teacherStatus.value='absent';teacherStatus.dispatchEvent(new w.Event('change',{bubbles:true}));
+  assert.equal(w.eval("teacherSessionRecord('m2','2026-11-14').status"),'absent');
+  assert.match(secondLesson().textContent,/يحتاج إلى حصة تعويضية/);
+  assert.doesNotMatch(firstLesson().textContent,/يحتاج إلى حصة تعويضية/);
+  w.emciaSetAttendanceTeacher('2026-11-14','m2',false);
+  assert.doesNotMatch(secondLesson().textContent,/يحتاج إلى حصة تعويضية/);
   // Changing date retains the filter panel but does not open the previous date's lessons.
   let dateField=d.querySelector('#attendance input[type="date"]');dateField.closest('details').open=true;dateField.value='2026-11-21';dateField.dispatchEvent(new w.Event('change'));
   assert.equal(d.querySelector('#attendance input[type="date"]').closest('details').open,true);assert.equal(d.querySelectorAll('.emcia-att-session[open]').length,0);
