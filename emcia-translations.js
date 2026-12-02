@@ -1,5 +1,8 @@
 // Arabic source text followed by French and English interface translations.
 window.EMCIA_TRANSLATIONS = [
+  ["أداءات الأساتذة","Versements aux enseignants","Teacher payments"],
+  ["المبالغ المستلمة فعلياً حسب تاريخ الصرف","Montants effectivement versés selon la date de paiement","Amounts actually paid by payment date"],
+  ["قيد التسوية:","Règlement en attente :","Settlement pending:"],
   ["مجموع المصاريف المسجلة","Total des dépenses enregistrées","Total recorded expenses"],
   ["الباقي قبل الادخار","Solde avant épargne","Balance before savings"],
   ["الباقي قبل الادخار هو الفرق بين مجموع المداخيل والمصاريف المسجلة. الباقي بعد الادخار يطرح منه الادخار المخصص. يُحدّد المبلغ المتاح للادخار بعد مطابقة الالتزامات غير المؤداة.","Le solde avant épargne correspond aux recettes totales moins les dépenses enregistrées. Le solde après épargne déduit les sommes déjà affectées à l’épargne. Le montant disponible dépend du rapprochement des engagements impayés.","The balance before savings equals total income less recorded expenses. The balance after savings also deducts savings allocations. Available savings depend on reconciling outstanding commitments."],

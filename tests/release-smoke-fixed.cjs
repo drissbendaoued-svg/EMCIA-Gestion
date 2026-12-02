@@ -316,8 +316,12 @@ assert.ok(w.eval("scheduleConflict({...db.sch[0],start:'15:00',end:'16:00'},'m1'
   assert.deepEqual([...d.querySelectorAll('#financeoperations .emcia-finance-amount')].map(node=>node.textContent),['39.25 DH','5.00 DH','34.25 DH','32.25 DH']);
   assert.match(d.querySelector('#financeoperations details:last-child').textContent,/مداخيل إضافية من المتعلمين/);
   const operationsMonth=d.querySelector('#emciaOperationsMonthInput');
+  w.eval("db.tp.push({tid:'t1',month:'2026-11',date:'2026-12-01',amount:12,confirmedDue:20})");
   operationsMonth.value='2026-12';operationsMonth.dispatchEvent(new w.Event('change',{bubbles:true}));
   assert.deepEqual(incomeCards(),['0.00 DH','0.00 DH']);
+  assert.deepEqual([...d.querySelectorAll('#financeoperations .emcia-finance-amount')].map(node=>node.textContent),['0.00 DH','12.00 DH','-12.00 DH','-12.00 DH']);
+  w.eval("db.tp.pop()");
+
   for(const type of ['monthly','executive']){
    w.eval("show('reportcenter')");w.rcChooseCategory('management');d.querySelector('#rcType').value=type;d.querySelector('#rcMonth').value='2026-11';w.rcBuildReport();
    const row=[...d.querySelectorAll('#rcPreview tr')].find(x=>x.textContent.includes('مداخيل أخرى'));
