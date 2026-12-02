@@ -120,7 +120,12 @@ assert.ok(w.eval("scheduleConflict({...db.sch[0],start:'15:00',end:'16:00'},'m1'
   w.eval("show('advances')");
   const advanceMonth=d.querySelector('#advmonth'),statement=d.querySelector('#advstatement');
   const chooseAdvanceMonth=month=>{advanceMonth.value=month;advanceMonth.dispatchEvent(new w.Event('change',{bubbles:true}))};
-  assert.equal(advanceMonth.value,'2026-12');
+  assert.equal(advanceMonth.value,'2026-11');
+  chooseAdvanceMonth('2026-12');
+  w.show('payments');
+  const historyMonth=d.querySelector('#paymentHistoryMonth');
+  historyMonth.value='2026-12';historyMonth.dispatchEvent(new w.Event('change'));
+  assert.deepEqual([...d.querySelectorAll('#unifiedPayments tr[data-months]')].filter(row=>row.style.display!=='none').map(row=>row.cells[5].textContent).filter(x=>x!=='CANCELLED').sort(),['DEC-ONLY','SPLIT']);
   assert.match(statement.textContent,/تسبيقات الشهر المختار/);
   assert.match(statement.textContent,/550\.00 DH/);
   assert.match(statement.textContent,/SPLIT.*DEC-ONLY/s);
@@ -447,6 +452,7 @@ assert.ok(w.eval("scheduleConflict({...db.sch[0],start:'15:00',end:'16:00'},'m1'
   assert.equal(w.eval("emciaAccountRows('2026-11',{sid:'s1',gid:'g1'})[0].debt"),0);
   assert.equal(w.eval("emciaAccountRows('2026-12',{sid:'s1',gid:'g1'})[0].debt"),750);
   w.eval("show('advances')");
+  d.querySelector('#advmonth').value='2026-12';w.advancesRefresh();
   assert.ok(d.querySelector('#advstatement').textContent.includes('750.00'));
   dom.window.close();
   // Review decisions persist by the exact receipt set and leave both payment ledgers intact.

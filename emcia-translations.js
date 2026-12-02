@@ -1,5 +1,6 @@
 // Arabic source text followed by French and English interface translations.
 window.EMCIA_TRANSLATIONS = [
+  ["سجل الأداءات","Historique des paiements","Payment history"],
   ["تسبيقات سابقة تخص هذا الشهر","Avances antérieures affectées à ce mois","Prior advances allocated to this month"],
   ["الباقي بعد تسوية التسبيقات","Solde après régularisation des avances","Balance after reconciling advances"],
   ["الباقي الأول هو المداخيل ناقص المصاريف. تُطرح التسبيقات المخصصة لأشهر مقبلة وتُضاف التسبيقات السابقة المخصصة للشهر المختار. بعد ذلك يُطرح الادخار المخصص.","Le premier solde correspond aux recettes moins les dépenses. Les avances destinées aux mois suivants sont déduites et les avances antérieures affectées au mois sélectionné sont ajoutées. L’épargne affectée est ensuite déduite.","The first balance is income less expenses. Advances for future months are deducted and prior advances allocated to the selected month are added. Savings allocations are then deducted."],
