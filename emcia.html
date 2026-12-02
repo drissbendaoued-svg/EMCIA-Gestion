@@ -3816,10 +3816,16 @@ function rcBuildReport(){
  let type=$("#rcType").value,m=$("#rcMonth").value||nowMonth(),teacherEl=$("#rcTeacher"),tid=teacherEl?teacherEl.value:"";
  if(type==="inactiveStudents"){
   const learners=db.s.filter(s=>s.active===false||s.studyStatus==="stopped").map(s=>{
-   const lastStop=db.e.filter(e=>e.sid===s.id&&e.end&&e.active===false).sort((a,b)=>b.end.localeCompare(a.end))[0];
-   return {name:objName(s),date:s.stoppedOn||lastStop?.end||"",reason:s.stopReason||lastStop?.endReason||""};
+   const enrollments=db.e.filter(e=>e.sid===s.id);
+   const lastStop=enrollments.filter(e=>e.end&&e.active===false).sort((a,b)=>b.end.localeCompare(a.end))[0];
+   const joined=s.joined||enrollments.map(e=>e.start).filter(Boolean).sort()[0];
+   const groups=[...new Set(enrollments.map(e=>by(db.g,e.gid)?.n).filter(Boolean))];
+   return {name:objName(s),joined,groups,date:s.stoppedOn||lastStop?.end||"",reason:s.stopReason||lastStop?.endReason||""};
   }).sort((a,b)=>b.date.localeCompare(a.date)||a.name.localeCompare(b.name));
-  rcSetReport("تقرير المتعلمين غير النشطين",rcTable(["اسم المتعلم","تاريخ التوقف","سبب التوقف"],learners.length?learners.map(s=>[esc(s.name),esc(s.date||"—"),esc(s.reason||"—")]):[["لا يوجد متعلمون غير نشطين.","—","—"]]));
+  const headers=["اسم المتعلم","الأفواج","تاريخ التسجيل","تاريخ التوقف","سبب التوقف"];
+  const rows=learners.map(s=>[esc(s.name),s.groups.map(esc).join("<br>")||"—",esc(s.joined||"—"),esc(s.date||"—"),esc(s.reason||"—")]);
+  const styles='<style>@media screen{.emcia-inactive-report{overflow-x:auto}.emcia-inactive-report table{table-layout:auto;min-width:100%}.emcia-inactive-report :is(th,td):first-child{width:auto;min-width:0;max-width:none;white-space:nowrap}.emcia-inactive-report :is(th,td):nth-child(3),.emcia-inactive-report :is(th,td):nth-child(4){white-space:nowrap}}</style>';
+  rcSetReport("تقرير المتعلمين غير النشطين",styles+'<div class="emcia-inactive-report">'+rcTable(headers,rows.length?rows:[["لا يوجد متعلمون غير نشطين.","—","—","—","—"]])+'</div>');
  }else if(type==="expenseStatement"){
   if(!emciaCanViewManagement()){rcClearPreview("هذا الكشف متاح للإدارة والمحاسبة فقط.");return false}
   rcSetReport("كشف مصاريف المؤسسة — "+emciaReportMonthLabel(m),emciaExpenseStatementHTML(m));
