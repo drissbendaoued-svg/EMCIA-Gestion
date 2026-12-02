@@ -1,5 +1,15 @@
 // Arabic source text followed by French and English interface translations.
 window.EMCIA_TRANSLATIONS = [
+  ["غياب الأساتذة والتعويضات", "Absences des enseignants et rattrapages", "Teacher absences and makeup lessons"],
+  ["سجل حضور الأساتذة", "Registre de présence des enseignants", "Teacher attendance log"],
+  ["المتعلمون في انتظار التعويض", "Apprenants en attente de rattrapage", "Learners awaiting a makeup lesson"],
+  ["مبرمجة", "Programmée", "Scheduled"],
+  ["ربط حصة تعويضية", "Associer une séance de rattrapage", "Link a makeup lesson"],
+  ["لا توجد حصص في انتظار التعويض.", "Aucune séance en attente de rattrapage.", "No lessons awaiting makeup."],
+  ["تقرير المتعلمين غير النشطين", "Rapport des apprenants inactifs", "Inactive learners report"],
+  ["تاريخ التوقف", "Date d’arrêt", "Stop date"],
+  ["لا يوجد متعلمون غير نشطين.", "Aucun apprenant inactif.", "No inactive learners."],
+
   ["يحتاج إلى حصة تعويضية","Séance de rattrapage nécessaire","Makeup lesson needed"],
   ["سجل الأداءات","Historique des paiements","Payment history"],
   ["تسبيقات سابقة تخص هذا الشهر","Avances antérieures affectées à ce mois","Prior advances allocated to this month"],

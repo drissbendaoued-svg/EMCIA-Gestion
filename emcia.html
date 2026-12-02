@@ -1035,7 +1035,7 @@ function setLang(lang){
 
 const NAV_GROUPS=[
  ["academic","الإدارة",[["teachers","إضافة أستاذ"],["students","إضافة متعلم"],["groups","إضافة فوج"],["enroll","تسجيل متعلم"],["waiting","لوائح الانتظار"]]],
- ["dailycat","التدبير اليومي",[["daily","التشغيل اليومي"],["alerts","التنبيهات"],["schedule","استعمال الزمن"],["attendance","الحضور والغياب"],["teacheratt","حضور الأساتذة"]]],
+ ["dailycat","التدبير اليومي",[["daily","التشغيل اليومي"],["alerts","التنبيهات"],["schedule","استعمال الزمن"],["attendance","الحضور والغياب"],["teacheratt","غياب الأساتذة والتعويضات"]]],
  ["finance","المالية",[["payments","الأداءات"],["advances","التسبيقات"],["cashbox","الصندوق"],["shifts","المناوبات"],["adjustments","التسوية الاستثنائية"],["teacherpay","تسوية مستحقات الأساتذة"],["expenses","المداخيل والمصاريف"],["arrears","متابعة المتأخرات"]]],
  ["managementfinance","المحاسبة والتدبير",[["financeoperations","شاشة المتابعة"],["receiptreview","مراجعة التواصيل"],["analysis","التحليل المالي"]]],
  ["filescat","الملفات والمتابعة",[["studentfile","ملف المتعلم"],["teacherfile","ملف الأستاذ"]]],
@@ -3573,12 +3573,13 @@ function emciaReportMonthLabel(m){
 }
 function rcSetReport(title,body){
  let box=$("#rcPreview");if(!box){alert("تعذر تجهيز معاينة التقرير.");return}
- box.innerHTML=`<div class="rc-paper">${["executive","monthly","studentAccounts","receiptAudit","discounts","teacherDetailed","teacher","expenseStatement","financial","arrears","attendance"].includes($("#rcType")?.value)?`<div class="rc-executive-header" style="display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid #bbb;padding-bottom:10px;margin-bottom:12px"><h2 style="font-size:16px;margin:0;text-align:start;flex:1">${esc(title)}</h2><img src="./EMCIA_Official_Logo-1.jpg" alt="شعار EMCIA" style="width:66px;height:66px;object-fit:contain;flex-shrink:0" onerror="this.style.display=\'none\'"></div>`:`<h1>EMCIA</h1><h2>${esc(title)}</h2>`}${body}</div>`;
+ box.innerHTML=`<div class="rc-paper">${["inactiveStudents","executive","monthly","studentAccounts","receiptAudit","discounts","teacherDetailed","teacher","expenseStatement","financial","arrears","attendance"].includes($("#rcType")?.value)?`<div class="rc-executive-header" style="display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid #bbb;padding-bottom:10px;margin-bottom:12px"><h2 style="font-size:16px;margin:0;text-align:start;flex:1">${esc(title)}</h2><img src="./EMCIA_Official_Logo-1.jpg" alt="شعار EMCIA" style="width:66px;height:66px;object-fit:contain;flex-shrink:0" onerror="this.style.display=\'none\'"></div>`:`<h1>EMCIA</h1><h2>${esc(title)}</h2>`}${body}</div>`;
  box.style.display="block"
 }
 function rcFileCode(){
  let type=$("#rcType")?$("#rcType").value:"";
  return {
+  inactiveStudents:"Apprenants_Inactifs",
   executive:"Rapport_Direction",
   monthly:"Rapport_Mensuel",
   teacher:"Releve_Professeur",
@@ -3589,6 +3590,7 @@ function rcFileCode(){
 }
 function rcFileBase(){
  let m=$("#rcMonth")?$("#rcMonth").value:nowMonth(),code=rcFileCode(),type=$("#rcType")?$("#rcType").value:"";
+ if(type==="inactiveStudents")return `EMCIA_${code}_${today()}`;
  if(type==="blankAttendance")return `EMCIA_${code}_${$("#rcBlankGroup")?.value||$("#rcBlankTeacher")?.value||"Groupe"}_${m}`;
  if(type==="teacher"){
    let el=$("#rcTeacher"),tr=el?by(db.t,el.value):null,n=tr?objName(tr):"Professeur";
@@ -3620,7 +3622,7 @@ function rcDirectPrint(){
  let doc=frame.contentWindow.document;
  doc.open();
  const printedAt=new Date().toLocaleDateString(LANG==="ar"?"ar-MA":LANG==="fr"?"fr-MA":"en-GB",{year:"numeric",month:"2-digit",day:"2-digit"});
- const executivePrint=["executive","monthly","receiptAudit","discounts","teacherDetailed","expenseStatement","financial","arrears","attendance"].includes($("#rcType")?.value);
+ const executivePrint=["inactiveStudents","executive","monthly","receiptAudit","discounts","teacherDetailed","expenseStatement","financial","arrears","attendance"].includes($("#rcType")?.value);
  doc.write(`<!doctype html><html lang="${LANG}" dir="${LANG==="ar"?"rtl":"ltr"}"><head><meta charset="utf-8"><title>EMCIA</title><style>body{font-family:Arial,Tahoma,sans-serif;color:#111;padding:20px}h1,h2{text-align:center}table{width:100%;border-collapse:collapse;margin:10px 0 20px}th,td{border:1px solid #777;padding:7px;text-align:start;font-size:12px}th{background:#eee}.meta,.muted{color:#555}@page{margin:16mm 12mm 20mm;${executivePrint?`@bottom-center{content:"${LANG==="ar"?"صفحة":tr("صفحة")} " counter(page);font-size:10px;color:#555} @bottom-left{content:"${LANG==="ar"?"تاريخ الطبع":tr("تاريخ الطبع")}: ${printedAt}";font-size:10px;color:#555}`:""}}${executivePrint?`.rc-executive-header{display:flex!important;align-items:center;justify-content:space-between;direction:rtl;break-inside:avoid}.rc-executive-header h2{text-align:right!important;font-size:16px!important;margin:0!important}.rc-executive-header img{width:66px;height:66px;object-fit:contain}`:""}</style></head><body>${paper.outerHTML}
 
 </body></html>`);
@@ -3633,7 +3635,7 @@ function rcDirectPrint(){
 }
 function rcExportPDF(){
  if(!emciaGuardReport($("#rcType")?.value))return;
- if($("#rcType")?.value==="executive"&&!emciaCanViewManagement()){alert("هذا التقرير متاح للمدير والمحاسب فقط.");return} if(!($("#rcType")?.value)){alert("اختر نوع التقرير أولاً.");return;} if(["executive","monthly","studentAccounts","financial","attendance"].includes($("#rcType").value)){rcDirectPrint();return;}
+ if($("#rcType")?.value==="executive"&&!emciaCanViewManagement()){alert("هذا التقرير متاح للمدير والمحاسب فقط.");return} if(!($("#rcType")?.value)){alert("اختر نوع التقرير أولاً.");return;} if(["inactiveStudents","executive","monthly","studentAccounts","financial","attendance"].includes($("#rcType").value)){rcDirectPrint();return;}
  let paper=document.querySelector("#rcPreview .rc-paper");if(!paper){if(rcBuildReport()===false)return;}
 
  paper=document.querySelector("#rcPreview .rc-paper");if(!paper){alert("اعرض التقرير أولاً.");return}
@@ -3668,6 +3670,7 @@ function rcRefreshPreview(){
 }
 function rcToggleFields(){
  let type=$("#rcType")?$("#rcType").value:"",b=$("#rcTeacherBox");
+ const monthField=$("#rcMonth")?.closest("div");if(monthField)monthField.style.display=type==="inactiveStudents"?"none":"";
  if(b)b.style.display=(type==="teacher"||type==="teacherDetailed")?"block":"none";let bg=$("#rcBlankGroupBox");if(bg)bg.style.display=type==="blankAttendance"?"block":"none";let df=$("#rcDiscountFilters");if(df)df.style.display=type==="discounts"?"flex":"none";let af=$("#rcAuditFilters");if(af)af.style.display=type==="receiptAudit"?"flex":"none";
  if(!type){rcClearPreview("اختر نوع التقرير من القائمة.");return}
  if(type==="blankAttendance"){rcClearPreview("اختر الفوج لعرض السجل.");return}
@@ -3811,7 +3814,13 @@ function rcBuildReport(){
  if(!emciaGuardReport($("#rcType")?.value))return false;
  let ok=true;
  let type=$("#rcType").value,m=$("#rcMonth").value||nowMonth(),teacherEl=$("#rcTeacher"),tid=teacherEl?teacherEl.value:"";
- if(type==="expenseStatement"){
+ if(type==="inactiveStudents"){
+  const learners=db.s.filter(s=>s.active===false||s.studyStatus==="stopped").map(s=>{
+   const lastStop=db.e.filter(e=>e.sid===s.id&&e.end&&e.active===false).sort((a,b)=>b.end.localeCompare(a.end))[0];
+   return {name:objName(s),date:s.stoppedOn||lastStop?.end||"",reason:s.stopReason||lastStop?.endReason||""};
+  }).sort((a,b)=>b.date.localeCompare(a.date)||a.name.localeCompare(b.name));
+  rcSetReport("تقرير المتعلمين غير النشطين",rcTable(["اسم المتعلم","تاريخ التوقف","سبب التوقف"],learners.length?learners.map(s=>[esc(s.name),esc(s.date||"—"),esc(s.reason||"—")]):[["لا يوجد متعلمون غير نشطين.","—","—"]]));
+ }else if(type==="expenseStatement"){
   if(!emciaCanViewManagement()){rcClearPreview("هذا الكشف متاح للإدارة والمحاسبة فقط.");return false}
   rcSetReport("كشف مصاريف المؤسسة — "+emciaReportMonthLabel(m),emciaExpenseStatementHTML(m));
  }else if(type==="studentAccounts"){
@@ -3965,7 +3974,7 @@ function emciaSecretaryFinancialHTML(m){
 }
 function rcChooseCategory(category){
  const select=document.getElementById("rcType");if(!select)return;
- const allowed={management:["executive","monthly","expenseStatement","receiptAudit","discounts","teacherDetailed"],secretary:["financial"],teacher:["teacher"],student:["studentAccounts","attendance","blankAttendance"]};
+ const allowed={management:["executive","monthly","expenseStatement","receiptAudit","discounts","teacherDetailed","inactiveStudents"],secretary:["financial","inactiveStudents"],teacher:["teacher"],student:["studentAccounts","attendance","blankAttendance"]};
  if(!allowed[category]||(category==="management"&&!emciaCanViewManagement()))return;
  const values=allowed[category];
  if(!window.rcOriginalReportOptions)window.rcOriginalReportOptions=select.innerHTML;
@@ -3986,7 +3995,7 @@ function reportcenter(){
  let teachers=db.t.filter(x=>x.active!==false);
  $("#reportcenter").innerHTML=`<div class="card"><h2>مركز التقارير والوثائق</h2><p class="muted">الوثائق مصنفة حسب الغرض والمستفيد. التصنيف لا يمنح صلاحيات جديدة؛ الوثائق المالية الداخلية محصورة في الإدارة والمحاسبة.</p><div class="row" style="gap:8px;flex-wrap:wrap;margin:12px 0" id="rcCategoryTabs">${emciaCanViewManagement()?`<button type="button" data-rc-cat="management" onclick="rcChooseCategory(\'management\')">▣ الإدارة والمحاسبة</button>`:""}<button type="button" data-rc-cat="secretary" onclick="rcChooseCategory(\'secretary\')">▤ السكرتارية</button><button type="button" data-rc-cat="teacher" onclick="rcChooseCategory(\'teacher\')">▥ الأساتذة</button><button type="button" data-rc-cat="student" onclick="rcChooseCategory(\'student\')">▦ المتعلمون</button></div><div id="rcStudentDocuments" class="card" style="display:none"><p>وثائق المتعلمين متاحة حالياً من قسمي الأداءات والإشهاد والشواهد.</p><div class="row"><button type="button" onclick="show(\'payments\')">التواصيل</button><button type="button" onclick="show(\'certification\')">الشواهد</button></div></div><p class="muted">اختر نوع التقرير من القائمة. يُقترح الشهر الحالي تلقائياً ويمكن تغييره، ثم تظهر المعاينة قبل الطباعة أو التصدير.</p><div id="rcReportControls"><div class="row"><div><label>نوع التقرير</label><select id="rcType" onchange="rcToggleFields()"><option value="">— اختر الوثيقة —</option>
 ${emciaCanViewManagement()?`<optgroup dir="rtl" label="الإدارة والمحاسبة"><option value="executive">المؤشرات المالية والإدارية</option><option value="monthly">المؤشرات المالية للتسجيل والأداء</option><option value="expenseStatement">كشف مصاريف المؤسسة</option><option value="receiptAudit">سجل الأداء والتسبيق</option><option value="discounts">تقرير التخفيضات</option><option value="teacherDetailed">كشف الأستاذ</option></optgroup>`:""}
-<optgroup dir="rtl" label="السكرتارية"><option value="financial">التقرير المالي</option></optgroup>
+<optgroup dir="rtl" label="السكرتارية"><option value="financial">التقرير المالي</option><option value="inactiveStudents">تقرير المتعلمين غير النشطين</option></optgroup>
 <optgroup dir="rtl" label="المتعلمون"><option value="studentAccounts">أداء المتعلمين</option><option value="attendance">تقرير الحضور والغياب</option><option value="blankAttendance">سجل الغياب الفارغ</option></optgroup>
 <optgroup dir="rtl" label="الأساتذة"><option value="teacher">كشف الأستاذ للطباعة</option></optgroup>
 </select></div><div><label>الشهر</label><input id="rcMonth" type="month" value="${nowMonth()}" onchange="rcRefreshPreview()"></div></div><div id="rcAuditFilters" style="display:none" class="row"><div><label>الفوج</label><select id="rcAuditGroup" onchange="rcRefreshPreview()"><option value="">جميع الأفواج</option>${db.g.map(g=>`<option value="${esc(g.id)}">${esc(g.n)}</option>`).join("")}</select></div></div><div id="rcDiscountFilters" style="display:none" class="row"><div><label>الفوج</label><select id="rcDiscountGroup" onchange="rcRefreshPreview()"><option value="">جميع الأفواج</option>${db.g.map(g=>`<option value="${esc(g.id)}">${esc(g.n)}</option>`).join("")}</select></div><div><label>الأستاذ</label><select id="rcDiscountTeacher" onchange="rcRefreshPreview()"><option value="">جميع الأساتذة</option>${db.t.map(t=>`<option value="${esc(t.id)}">${esc(objName(t))}</option>`).join("")}</select></div><div><label>الجهة المتحملة</label><select id="rcDiscountBearer" onchange="rcRefreshPreview()"><option value="">جميع الأنواع</option><option value="teacher">الأستاذ</option><option value="emcia">المؤسسة</option><option value="half">مشترك 50/50</option><option value="custom">توزيع مخصص</option></select></div></div><div id="rcBlankGroupBox" style="display:none"><label>الأستاذ (جميع أفواجه)</label><select id="rcBlankTeacher" onchange="rcRefreshPreview()"><option value="">— اختر الأستاذ أو اختر فوجًا أسفله —</option>${db.t.map(t=>`<option value="${esc(t.id)}">${esc(objName(t))}</option>`).join("")}</select><label>فوج واحد (اختياري)</label><select id="rcBlankGroup" onchange="rcRefreshPreview()"><option value="">— جميع أفواج الأستاذ —</option>${db.g.map(g=>`<option value="${esc(g.id)}">${esc(g.n)}</option>`).join("")}</select></div><div id="rcTeacherBox" style="display:none"><label>الأستاذ</label><select id="rcTeacher" oninput="rcRefreshPreview()" onchange="rcRefreshPreview()"><option value="">— اختر الأستاذ —</option>${teachers.map(x=>`<option value="${x.id}">${esc(objName(x))}</option>`).join("")}</select></div><div class="report-action-row" style="margin-top:12px">
@@ -4017,8 +4026,9 @@ function linkTeacherMakeup(absId){
 }
 function undoTeacherMakeup(absId){let r=teacherAbsenceById(absId);if(!r||!r.makeupDate)return;if(!confirm("إلغاء ربط حصة التعويض؟"))return;db.tatt=db.tatt.filter(x=>x.makeupForAbsenceId!==r.id);r.makeupScheduleId="";r.makeupDate="";save();teacherAttRefresh()}
 function teacheratt(){
- let d=today(),dayName=DAYS[(new Date(d+"T12:00:00").getDay()+6)%7]||"";
- $("#teacheratt").innerHTML=`<div class="card"><div class="row"><div><label>التاريخ</label><input id="tadate" type="date" value="${d}" onchange="teacherAttRefresh()"></div></div><div id="tabody"></div></div>`;teacherAttRefresh()
+ $("#teacheratt").innerHTML=`<div id="teacherMakeupQueue"></div><details class="card"><summary>سجل حضور الأساتذة</summary><div class="row"><div><label>التاريخ</label><input id="tadate" type="date" value="${today()}" onchange="teacherAttRefresh()"></div></div><div id="tabody"></div></details>`;
+ teacherAttRefresh();
+
 }
 function teacherAttRefresh(){
  let d=$("#tadate").value||today(),jsday=new Date(d+"T12:00:00").getDay(),day=["الأحد","الاثنين","الثلاثاء","الأربعاء","الخميس","الجمعة","السبت"][jsday];
@@ -4027,8 +4037,18 @@ function teacherAttRefresh(){
    let g=by(db.g,s.gid),tr=g?by(db.t,g.tid):null,r=teacherSessionRecord(s.id,d),st=r?.status||"";
    return `<tr><td>${esc(g?.linkCode||g?.n||"—")}</td><td>${esc(objName(tr)||"—")}</td><td>${esc(s.start)}–${esc(s.end)}</td><td>${esc(sessionTypeLabel(s.type))}</td><td>${st==="present"?"حاضر":st==="absent"?`غائب — ${teacherMakeupStatus(r)}`:st==="madeup"?"تم التعويض":"غير مسجل"}</td><td><button onclick="setTeacherSession('${s.id}','${d}','present')">حاضر</button> <button class="danger" onclick="setTeacherSession('${s.id}','${d}','absent')">غياب</button>${st==="absent"?` ${r.makeupDate?`<button onclick="undoTeacherMakeup('${r.id}')">إلغاء التعويض</button>`:`<button onclick="linkTeacherMakeup('${r.id}')">ربط التعويض</button>`}`:""}</td></tr>`
  }).join("")}</tbody></table></div>`:`<p class="muted">لا توجد حصص مبرمجة في هذا اليوم.</p>`;
- let pending=db.tatt.filter(r=>r.status==="absent"&&!r.makeupDate).sort((a,b)=>b.date.localeCompare(a.date));
- if(pending.length)$("#tabody").innerHTML+=`<div class="card"><h3>حصص في انتظار التعويض</h3><table><tr><th>التاريخ</th><th>الأستاذ</th><th>الفوج</th><th>الحالة</th><th>الإجراء</th></tr>${pending.map(r=>{let s=by(db.sch,r.sid),g=s?by(db.g,s.gid):null,tr=g?by(db.t,g.tid):null;return`<tr><td>${r.date}</td><td>${esc(objName(tr)||"—")}</td><td>${esc(g?.linkCode||g?.n||"—")}</td><td>${teacherMakeupStatus(r)}</td><td><button onclick="linkTeacherMakeup('${r.id}')">ربط التعويض</button></td></tr>`}).join("")}</table></div>`;
+ const queue=db.tatt.filter(r=>r.status==="absent").map(r=>{
+  const schedule=by(db.sch,r.sid),group=by(db.g,schedule?.gid);
+  const attended=status=>["present","late","leftEarly"].includes(status);
+  const arrivals=new Set(db.at2.filter(x=>x.date===r.date&&x.ref==="m:"+r.sid&&attended(x.status)).map(x=>x.sid));
+  const compensated=db.at2.filter(x=>r.makeupDate&&x.date===r.makeupDate&&x.ref==="m:"+r.makeupScheduleId&&attended(x.status));
+  const remaining=[...arrivals].filter(sid=>!compensated.some(x=>x.sid===sid)).length;
+  const status=!r.makeupDate?"في انتظار التعويض":compensated.length&&remaining===0?"تم التعويض":"مبرمجة";
+  return {r,group,remaining,status};
+ }).filter(x=>x.status!=="تم التعويض").sort((a,b)=>Number(!!a.r.makeupDate)-Number(!!b.r.makeupDate)||b.r.date.localeCompare(a.r.date));
+ $("#teacherMakeupQueue").innerHTML=`<div class="card"><h3>غياب الأساتذة والتعويضات</h3>${queue.length?`<div class="tablewrap"><table><thead><tr><th>التاريخ</th><th>الأستاذ</th><th>الفوج</th><th>المتعلمون في انتظار التعويض</th><th>الحالة</th><th>الإجراء</th></tr></thead><tbody>${queue.map(({r,group,remaining,status})=>`<tr><td>${esc(r.date)}</td><td>${esc(objName(by(db.t,group?.tid))||"—")}</td><td>${esc(group?.linkCode||group?.n||"—")}</td><td>${remaining}</td><td>${status}${r.makeupDate?" — "+esc(r.makeupDate):""}</td><td>${r.makeupDate?`<button onclick="undoTeacherMakeup('${r.id}')">إلغاء التعويض</button>`:`<button onclick="linkTeacherMakeup('${r.id}')">ربط حصة تعويضية</button>`}</td></tr>`).join("")}</tbody></table></div>`:'<p class="muted">لا توجد حصص في انتظار التعويض.</p>'}</div>`;
+ applyLang();
+
 }
 function setTeacherSession(sid,date,status){
  let s=by(db.sch,sid);if(!s)return;
