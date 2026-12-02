@@ -315,7 +315,7 @@ assert.ok(w.eval("scheduleConflict({...db.sch[0],start:'15:00',end:'16:00'},'m1'
   assert.deepEqual(incomeCards(),['0.00 DH','39.25 DH']);
   assert.equal(d.querySelector('#financeoperations .emcia-flow-balance h3').textContent,'34.25 DH');
   assert.match(d.querySelector('#financeoperations details:last-child').textContent,/مداخيل إضافية من المتعلمين/);
-  const operationsMonth=d.querySelector('#emciaOperationsMonth');
+  const operationsMonth=d.querySelector('#emciaOperationsMonthInput');
   operationsMonth.value='2026-12';operationsMonth.dispatchEvent(new w.Event('change',{bubbles:true}));
   assert.deepEqual(incomeCards(),['0.00 DH','0.00 DH']);
   for(const type of ['monthly','executive']){
@@ -374,6 +374,14 @@ assert.ok(w.eval("scheduleConflict({...db.sch[0],start:'15:00',end:'16:00'},'m1'
   assert.equal(w.emciaObligationRows('2026-11-14','2026-11').find(x=>x.rule.n==='كراء المقر').remaining,600);role='director';
   // The finance operations form accepts the browser's YYYY-MM month and saves to the selected reserve.
   w.show('financeoperations');d=w.document;
+  const defaultOperationsMonth=d.querySelector('#emciaOperationsMonthInput');
+  assert.equal(defaultOperationsMonth.value,'2026-11');
+  assert.match(d.querySelector('#financeoperations .emcia-unified-accounts h3').textContent,/2026-11/);
+  defaultOperationsMonth.value='2026-12';
+  defaultOperationsMonth.dispatchEvent(new w.Event('change'));
+  assert.match(d.querySelector('#financeoperations .emcia-unified-accounts h3').textContent,/2026-12/);
+  assert.equal(d.querySelector('#opsReserveMonth').value,'2026-12');
+
   d.querySelector('#opsReserveFund').value='dev';
   d.querySelector('#opsReserveMonth').value='2026-11';
   d.querySelector('#opsReserveAmount').value='1000';
