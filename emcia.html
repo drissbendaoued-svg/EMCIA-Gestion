@@ -761,8 +761,11 @@ main .page:not(#workspace):not(#home) textarea:focus-visible{outline:2px solid #
 #attendance .emcia-timed-attendance .emcia-att-session>summary{font-size:12px;line-height:1.65;padding:9px 6px;overflow-wrap:anywhere}
 #attendance .emcia-timed-attendance table{width:100%;table-layout:fixed}
 #attendance .emcia-timed-attendance th,#attendance .emcia-timed-attendance td{font-size:12px;padding:6px 5px;vertical-align:middle}
-#attendance .emcia-timed-attendance td:first-child{width:55%;overflow-wrap:anywhere}
-#attendance .emcia-timed-attendance td select{width:100%;min-width:0;max-width:100%;font-size:12px;padding:6px 3px;box-sizing:border-box}
+#attendance .emcia-timed-attendance .attendance-learner-column{width:58%}
+#attendance .emcia-timed-attendance :is(th,td):first-child{width:auto;max-width:none;overflow-wrap:normal;word-break:normal;white-space:normal}
+#attendance .emcia-timed-attendance .attendance-teacher-control{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:6px 0}
+#attendance .emcia-timed-attendance .attendance-teacher-control select{width:auto;min-width:8rem;max-width:100%}
+#attendance .emcia-timed-attendance td select{width:100%;min-width:0;max-width:min(100%,12rem);font-size:12px;padding:6px 3px;box-sizing:border-box}
 #attendance .emcia-timed-attendance .emcia-att-session{margin:6px 0}
 </style>
 <style id="emcia-attendance-lesson-types">#attendance .emcia-lesson-type{display:inline-block;padding:2px 7px;border-radius:12px;background:#e8eef7;color:#234a72;font-size:11px;font-weight:700;margin-inline:4px}#attendance .emcia-att-session summary{line-height:1.8}</style><style id="emcia-finance-mobile-compact">
@@ -4421,16 +4424,16 @@ function emciaTimedAttendancePanel(date,gid){
  const g=by(db.g,x.gid);
  const room=x.rid?by(db.rooms,x.rid):null;
  const teacherRecord=x.mode==="monthly"?teacherSessionRecord(x.id.slice(2),date):null;
- const teacherControl=x.mode==="monthly"?'<label>حالة الأستاذ <select '+(teacherRecord?.makeupDate||teacherRecord?.makeupForAbsenceId?'disabled':'')+' onchange="if(this.value)emciaSetAttendanceTeacher('+esc(JSON.stringify(date))+','+esc(JSON.stringify(x.id.slice(2)))+',this.value===&quot;absent&quot;)"><option value="">غير مسجل</option><option value="present" '+(["present","madeup"].includes(teacherRecord?.status)?"selected":"")+'>حاضر</option><option value="absent" '+(teacherRecord?.status==="absent"?"selected":"")+'>غائب</option></select></label>':"";
+ const teacherControl=x.mode==="monthly"?'<label class="attendance-teacher-control">حالة الأستاذ <select '+(teacherRecord?.makeupDate||teacherRecord?.makeupForAbsenceId?'disabled':'')+' onchange="if(this.value)emciaSetAttendanceTeacher('+esc(JSON.stringify(date))+','+esc(JSON.stringify(x.id.slice(2)))+',this.value===&quot;absent&quot;)"><option value="">غير مسجل</option><option value="present" '+(["present","madeup"].includes(teacherRecord?.status)?"selected":"")+'>حاضر</option><option value="absent" '+(teacherRecord?.status==="absent"?"selected":"")+'>غائب</option></select></label>':"";
 
  const lessonLabel=/^(makeup|replacement|compensation|تعويضية)$/i.test(x.lessonType)?'تعويضية':/^(extra|additional|إضافية)$/i.test(x.lessonType)?'إضافية':x.mode==='session'?'بالحصة':'عادية';
- return '<details class="emcia-att-session" data-session-ref="'+esc(x.id)+'" data-att-disclosure="'+esc('lesson:'+date+':'+x.id)+'"><summary>'+esc(g?.n||"فوج")+' — <bdi dir="ltr">'+esc(x.start)+'–'+esc(x.end||"—")+'</bdi>'+(room?' · '+esc(room.n):'')+(x.mode==='session'?' · '+esc(name(db.s,x.sid)):'')+' <span class="emcia-lesson-type">'+esc(lessonLabel)+'</span> ('+(x.mode==="monthly"?"شهري":"بالحصة")+')<span class="attendance-session-count" aria-label="'+('عدد المتعلمين')+'">'+en.length+'</span></summary>'+teacherControl+'<div style="overflow-x:auto"><table><tr><th>المتعلم</th><th>الحالة</th></tr>'+en.map(e=>{
+ return '<details class="emcia-att-session" data-session-ref="'+esc(x.id)+'" data-att-disclosure="'+esc('lesson:'+date+':'+x.id)+'"><summary>'+esc(g?.n||"فوج")+' — <bdi dir="ltr">'+esc(x.start)+'–'+esc(x.end||"—")+'</bdi>'+(room?' · '+esc(room.n):'')+(x.mode==='session'?' · '+esc(name(db.s,x.sid)):'')+' <span class="emcia-lesson-type">'+esc(lessonLabel)+'</span> ('+(x.mode==="monthly"?"شهري":"بالحصة")+')<span class="attendance-session-count" aria-label="'+('عدد المتعلمين')+'">'+en.length+'</span></summary>'+teacherControl+'<div style="overflow-x:auto"><table><colgroup><col class="attendance-learner-column"><col></colgroup><thead><tr><th>المتعلم</th><th>الحالة</th></tr></thead><tbody>'+en.map(e=>{
  const rec=db.at2.find(z=>z.date===date&&z.ref===x.id&&z.sid===e.sid);
  const arrived=["present","late","leftEarly"].includes(rec?.status);
  const makeupAttendance=teacherRecord?.makeupDate&&db.at2.find(z=>z.date===teacherRecord.makeupDate&&z.ref==="m:"+teacherRecord.makeupScheduleId&&z.sid===e.sid);
  const needsMakeup=teacherRecord?.status==="absent"&&arrived&&!["present","late","leftEarly"].includes(makeupAttendance?.status);
  return '<tr><td>'+esc(name(db.s,e.sid))+(needsMakeup?'<br><small class="warn">يحتاج إلى حصة تعويضية</small>':'')+'</td><td><select onchange="emciaSaveTimedAttendance('+esc(JSON.stringify(date))+','+esc(JSON.stringify(x.id))+','+esc(JSON.stringify(x.gid))+','+esc(JSON.stringify(e.sid))+',this.value)"><option value="">غير مسجل</option>'+[["present","حاضر"],["absent","غائب"],["late","متأخر"],["excused","غياب بعذر"],["leftEarly","غادر مبكراً"]].map(v=>'<option value="'+v[0]+'" '+(rec?.status===v[0]?"selected":"")+'>'+v[1]+'</option>').join("")+'</select></td></tr>';
- }).join("")+'</table></div></details>';
+ }).join("")+'</tbody></table></div></details>';
  }).join(""))+'</div>';
 }
 function emciaSaveTimedAttendance(date,ref,gid,sid,status){
@@ -5675,7 +5678,7 @@ resumeAuthSession();
  .emcia-sticky-identity{position:sticky!important;inset-inline-start:0!important;inset-inline-end:auto!important;z-index:2!important;background:#fff!important;box-shadow:-2px 0 4px #102a4322;min-width:105px}
  th.emcia-sticky-identity{z-index:3!important;background:#f1f5fa!important}
  @media screen{
-  .emcia-sticky-table-scroll .emcia-sticky-identity{width:1%;min-width:0;max-width:18ch;overflow-wrap:break-word}
+  .emcia-sticky-table-scroll .emcia-sticky-identity{width:1%;min-width:12ch;max-width:18ch;overflow-wrap:break-word}
   #daily .emcia-daily-payment-scroll .emcia-daily-payment-session bdi{white-space:nowrap}
   #daily .emcia-daily-payment-scroll .emcia-daily-payment-session+.emcia-daily-payment-session{margin-top:4px}
   #daily .emcia-daily-payment-scroll :is(th,td):nth-child(3){width:1%;min-width:12ch;max-width:21ch;overflow-wrap:break-word}
