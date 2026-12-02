@@ -313,17 +313,16 @@ assert.ok(w.eval("scheduleConflict({...db.sch[0],start:'15:00',end:'16:00'},'m1'
   w.eval("window.emciaOperationsMonth='2026-11';show('financeoperations')");
   const incomeCards=()=>[...d.querySelectorAll('#financeoperations .emcia-flow-income h3')].map(node=>node.textContent);
   assert.deepEqual(incomeCards(),['0.00 DH','39.25 DH']);
-  assert.deepEqual([...d.querySelectorAll('#financeoperations .emcia-finance-amount')].map(node=>node.textContent),['39.25 DH','5.00 DH','34.25 DH','0.00 DH','34.25 DH','32.25 DH']);
+  assert.deepEqual([...d.querySelectorAll('#financeoperations .emcia-finance-amount')].map(node=>node.textContent),['39.25 DH','5.00 DH','34.25 DH','0.00 DH','0.00 DH','34.25 DH','32.25 DH']);
   assert.match(d.querySelector('#financeoperations details:last-child').textContent,/مداخيل إضافية من المتعلمين/);
   w.eval("db.p.push({id:'advance-balance',sid:'s1',gid:'g1',a:100,date:'2026-11-10',type:'composite',allocations:[{month:'2026-11',amount:40},{month:'2026-12',amount:60}]});show('financeoperations')");
-  assert.deepEqual([...d.querySelectorAll('#financeoperations .emcia-finance-amount')].map(node=>node.textContent),['139.25 DH','5.00 DH','134.25 DH','60.00 DH','74.25 DH','72.25 DH']);
-  w.eval("db.p.pop()");
+  assert.deepEqual([...d.querySelectorAll('#financeoperations .emcia-finance-amount')].map(node=>node.textContent),['139.25 DH','5.00 DH','134.25 DH','60.00 DH','0.00 DH','74.25 DH','72.25 DH']);
   const operationsMonth=d.querySelector('#emciaOperationsMonthInput');
   w.eval("db.tp.push({tid:'t1',month:'2026-11',date:'2026-12-01',amount:12,confirmedDue:20})");
   operationsMonth.value='2026-12';operationsMonth.dispatchEvent(new w.Event('change',{bubbles:true}));
   assert.deepEqual(incomeCards(),['0.00 DH','0.00 DH']);
-  assert.deepEqual([...d.querySelectorAll('#financeoperations .emcia-finance-amount')].map(node=>node.textContent),['0.00 DH','12.00 DH','-12.00 DH','0.00 DH','-12.00 DH','-12.00 DH']);
-  w.eval("db.tp.pop()");
+  assert.deepEqual([...d.querySelectorAll('#financeoperations .emcia-finance-amount')].map(node=>node.textContent),['0.00 DH','12.00 DH','-12.00 DH','0.00 DH','60.00 DH','48.00 DH','48.00 DH']);
+  w.eval("db.tp.pop();db.p.pop()");
 
   for(const type of ['monthly','executive']){
    w.eval("show('reportcenter')");w.rcChooseCategory('management');d.querySelector('#rcType').value=type;d.querySelector('#rcMonth').value='2026-11';w.rcBuildReport();
