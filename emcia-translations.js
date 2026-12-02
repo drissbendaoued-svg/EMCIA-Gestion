@@ -866,6 +866,7 @@ window.EMCIA_TRANSLATIONS = [
   ["المبلغ المستحق لهذا الشهر فقط","Montant dû uniquement pour ce mois","Amount due for this month only"],
   ["المبلغ المستحق:","Montant dû","Amount due:"],
   ["المبلغ المسترجع:","Montant remboursé :","Refund amount:"],
+  ["اسم المستلم","Nom du bénéficiaire","Recipient name"],
   ["المبلغ المستلم","Montant reçu","Amount received"],
   ["المبلغ المستلم أكبر من المستحق المعتمد. هل تريد المتابعة؟","Le montant reçu dépasse le dû retenu. Voulez-vous continuer ?","The received amount exceeds the retained due. Continue?"],
   ["المبلغ المستلم فعلياً","Montant effectivement reçu","Amount actually received"],
