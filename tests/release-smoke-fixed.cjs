@@ -314,6 +314,7 @@ assert.ok(w.eval("scheduleConflict({...db.sch[0],start:'15:00',end:'16:00'},'m1'
   const incomeCards=()=>[...d.querySelectorAll('#financeoperations .emcia-flow-income h3')].map(node=>node.textContent);
   assert.deepEqual(incomeCards(),['0.00 DH','39.25 DH']);
   assert.equal(d.querySelector('#financeoperations .emcia-flow-balance h3').textContent,'34.25 DH');
+  assert.match(d.querySelector('#financeoperations .emcia-savings-balance').textContent,/32\.25 DH/);
   assert.match(d.querySelector('#financeoperations details:last-child').textContent,/مداخيل إضافية من المتعلمين/);
   const operationsMonth=d.querySelector('#emciaOperationsMonthInput');
   operationsMonth.value='2026-12';operationsMonth.dispatchEvent(new w.Event('change',{bubbles:true}));
