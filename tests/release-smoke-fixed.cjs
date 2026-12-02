@@ -372,6 +372,14 @@ assert.ok(w.eval("scheduleConflict({...db.sch[0],start:'15:00',end:'16:00'},'m1'
   w.eval('save()');await saved(w);assert.equal(JSON.stringify(fin.payload.obligations),storedObligations);
   dom.window.close();role='accountant';dom=createDOM();w=await login(dom);d=w.document;assert.equal(w.eval('db.obligations.length'),3);
   assert.equal(w.emciaObligationRows('2026-11-14','2026-11').find(x=>x.rule.n==='كراء المقر').remaining,600);role='director';
+  // The finance operations form accepts the browser's YYYY-MM month and saves to the selected reserve.
+  w.show('financeoperations');d=w.document;
+  d.querySelector('#opsReserveFund').value='dev';
+  d.querySelector('#opsReserveMonth').value='2026-11';
+  d.querySelector('#opsReserveAmount').value='1000';
+  d.querySelector('button[onclick="emciaOperationsSaveReserve()"]').click();
+  await saved(w);
+  assert.equal(fin.payload.sv.filter(x=>x.fund==='dev'&&x.month==='2026-11'&&x.a===1000).length,1);
   // A cloud conflict must preserve both remote payloads; there is no sequential-write fallback.
   failAtomic=true;const beforeOp=JSON.stringify(op),beforeFin=JSON.stringify(fin);let rejected=false;try{await w.EMCIA_CLOUD_SYNC.restore(fixtures())}catch{rejected=true}assert.equal(rejected,true);assert.equal(JSON.stringify(op),beforeOp);assert.equal(JSON.stringify(fin),beforeFin);failAtomic=false;
   // Legacy financial fields must keep their target when another account deletes an earlier record.

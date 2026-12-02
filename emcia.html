@@ -1219,7 +1219,7 @@ function emciaOperationsSaveReserve(){
  const fund=document.getElementById("opsReserveFund")?.value;
  const amount=Number(document.getElementById("opsReserveAmount")?.value);
  const month=document.getElementById("opsReserveMonth")?.value;
- if(!["low","dev"].includes(fund)||!Number.isFinite(amount)||amount<=0||!/^\\d{4}-(0[1-9]|1[0-2])$/.test(month||""))return alert("يرجى تحديد الصندوق والشهر ومبلغ صحيح");
+ if(!["low","dev"].includes(fund)||!Number.isFinite(amount)||amount<=0||!/^\d{4}-(0[1-9]|1[0-2])$/.test(month||""))return alert("يرجى تحديد الصندوق والشهر ومبلغ صحيح");
  if(!confirm("تسجيل تخصيص ادخار بقيمة "+money(amount)+"؟ سيظهر أيضًا في سجل تدبير الميزانية."))return;
  db.sv.push({id:uid(),fund,a:amount,month});save();emciaFinanceOperationsPlaceholder();
 }
