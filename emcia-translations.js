@@ -1,5 +1,8 @@
 // Arabic source text followed by French and English interface translations.
 window.EMCIA_TRANSLATIONS = [
+  ["الباقي بعد الادخار المخصص","Solde après affectation à l’épargne","Balance after savings allocations"],
+  ["تحتاج إلى مطابقة الالتزامات","À confirmer après rapprochement des engagements","Pending reconciliation of outstanding commitments"],
+  ["لا يوجد فائض وفق الحركة المسجلة","Aucun excédent selon les opérations enregistrées","No surplus based on recorded transactions"],
   ["تاريخ التسوية", "Date de régularisation", "Adjustment date"],
   ["مصير الفرق", "Traitement du solde", "Balance treatment"],
   ["إرجاع المبلغ", "Rembourser le montant", "Refund the amount"],
