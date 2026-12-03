@@ -2548,7 +2548,7 @@ function emciaRepricePayments(state,split){
   const g=state.g.find(g=>g.id===p.gid);if(!g||g.r==null)continue;
   let td=0,ed=0,credit=0;
   const allocations=p.allocations?.length?p.allocations:[{month:p.allocMonth||p.receiptMonth,amount:Number(p.netAfterRefund??p.a)||0}];
-  const dated=new Set(allocations.map(a=>emciaGroupRate(g,a.month))).size>1?new Map():null;
+  const dated=new Set(allocations.map(a=>a.month)).size>1?new Map():null;
   for(const a of allocations){
    const e=emciaBillingEnrollment(state.e,p.sid,p.gid,a.month,p.enrollmentId);if(!e)continue;
    const amount=Number(a.amount)||0,key=e.id+'|'+a.month,previous=totals.get(key)||0;
@@ -2581,7 +2581,7 @@ function emciaExactTeacherRate(rate){
 }
 function emciaPaymentSplitCore(g,e,amount,month){
  let rate=emciaExactTeacherRate(emciaGroupRate(g,month));
- const terms=emciaMonthlyTerms(g,e,month);let base=e?.monthlySettlements?.length?terms.base:(Number(e?.fee==null?g?.f:e.fee)||0),disc=activeDiscount(e,month);
+ const terms=emciaMonthlyTerms(g,e,month);let base=terms.base,disc=activeDiscount(e,month);
  if(disc)disc={...disc,amount:disc.amount*terms.factor,teacher:disc.teacher*terms.factor,emcia:disc.emcia*terms.factor};
  let D=disc?.amount||0;
  if(e?.start&&month<e.start.slice(0,7)||e?.end&&!emciaEnrollmentMonth(e,month))return {teacher:0,emcia:0,discount:0,due:0,base:0,discountTeacher:0,discountEmcia:0};
@@ -5263,7 +5263,7 @@ function emciaExactTeacherRate(rate){
  return n/100;
 }
 function cloudPaymentSplit(g,e,amount,month){
- const rate=emciaExactTeacherRate(emciaGroupRate(g,month)),terms=emciaMonthlyTerms(g,e,month),base=e?.monthlySettlements?.length?terms.base:(Number(e?.fee==null?g?.f:e.fee)||0);
+ const rate=emciaExactTeacherRate(emciaGroupRate(g,month)),terms=emciaMonthlyTerms(g,e,month),base=terms.base;
  if(e?.start&&month<e.start.slice(0,7)||e?.end&&!emciaEnrollmentMonth(e,month))return {teacher:0,emcia:0,due:0};
  let d=Number(e?.discountAmount)||0,dt=0,de=0;
  if(d&&month){
