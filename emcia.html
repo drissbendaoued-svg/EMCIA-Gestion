@@ -2553,7 +2553,7 @@ function emciaRepricePayments(state,split){
    const e=emciaBillingEnrollment(state.e,p.sid,p.gid,a.month,p.enrollmentId);if(!e)continue;
    const amount=Number(a.amount)||0,key=e.id+'|'+a.month,previous=totals.get(key)||0;
    let x=split(g,e,amount,a.month);
-   if(e.end||e.monthlySettlements?.some(x=>x.month===a.month)){
+   if((e.end&&(!e.transferredTo||a.month>e.end.slice(0,7)))||e.monthlySettlements?.some(x=>x.month===a.month)){
     const before=split(g,e,previous,a.month),after=split(g,e,previous+amount,a.month);
     x={...x,teacher:after.teacher-before.teacher,emcia:after.emcia-before.emcia};
     const due=emciaEnrollmentMonth(e,a.month)?split(g,e,0,a.month).due:0;
@@ -2590,7 +2590,7 @@ function emciaPaymentSplitCore(g,e,amount,month){
  let a=+amount||0,scale=due>0?Math.min(1,a/due):0;
  let td=Math.round((teacherFull*scale+Number.EPSILON)*100)/100,ee=Math.round((emciaFull*scale+Number.EPSILON)*100)/100;
  if(!disc?.amount&&a<=due){ee=Math.round((a-td)*100)/100;}
- if(a>due&&!e?.end&&!terms.settlement){let extra=a-due;ee+=extra}
+ if(a>due&&(!e?.end||e.transferredTo)&&!terms.settlement){let extra=a-due;ee+=extra}
  return {teacher:td,emcia:ee,discount:D,due,base,discountTeacher:disc?.teacher||0,discountEmcia:disc?.emcia||0}
 }
 function paymentSplit(sid,gid,amount,month){
@@ -4185,6 +4185,69 @@ function emciaFilterStudentFiles(){
  }
 }
 
+function emciaOpenGroupTransfer(sid){
+ const active=db.e.filter(e=>e.sid===sid&&e.active!==false&&!e.end);
+ const destination=db.g.filter(g=>g.active!==false);
+ const possible=active.filter(e=>destination.some(g=>g.id!==e.gid));
+ if(!possible.length)return;
+ const dialog=document.createElement("dialog");
+ dialog.className="card";
+ dialog.style.cssText="width:min(92vw,480px);max-height:85dvh;overflow:auto";
+ dialog.innerHTML=`<form><h3>نقل إلى فوج آخر</h3>
+ <label for="transferFrom">الفوج السابق</label><select id="transferFrom">${possible.map(e=>`<option value="${esc(e.id)}">${esc(by(db.g,e.gid)?.n||e.gid)}</option>`).join("")}</select>
+ <label for="transferTo">الفوج الجديد</label><select id="transferTo" required></select>
+ <label for="transferStart">أول يوم في الفوج الجديد</label><input id="transferStart" type="date" required max="${today()}" value="${today()}">
+ <label for="transferFee"></label><input id="transferFee" type="number" min="0" step="0.01">
+ <p class="muted" id="transferPayment"></p><p class="muted" id="transferDates"></p>
+ <p role="alert" id="transferError"></p>
+ <div class="row"><button type="submit">تأكيد النقل</button><button type="button" class="secondary">إلغاء</button></div></form>`;
+ document.body.append(dialog);
+ const from=dialog.querySelector("#transferFrom"),to=dialog.querySelector("#transferTo"),date=dialog.querySelector("#transferStart"),fee=dialog.querySelector("#transferFee");
+ const update=()=>{
+  const e=by(db.e,from.value),session=e.billingMode==="session",day=date.value;
+  const paid=session?emciaSessionLedger().allocations.filter(x=>x.lesson.e.id===e.id&&x.lesson.date.slice(0,7)===day.slice(0,7)).reduce((sum,x)=>sum+x.amount,0):emciaMonthlyPaid(sid,e.gid,day.slice(0,7));
+  dialog.querySelector("#transferPayment").textContent=tr("المؤدى للفوج السابق عن شهر النقل")+" "+money(paid)+" · "+tr("الأداءات تبقى مرتبطة بالفوج السابق.");
+  dialog.querySelector("#transferDates").textContent=emciaValidDate(day)?tr("آخر يوم في الفوج السابق")+" "+emciaDayBeforeTransfer(day):"";
+ };
+ const chooseGroup=()=>{
+  const source=by(db.e,from.value);
+  to.innerHTML='<option value="">— اختر فوجا —</option>'+opts(destination,"",g=>g.id!==source.gid);
+  const session=source.billingMode==="session";
+  dialog.querySelector('label[for="transferFee"]').textContent=tr(session?"ثمن الحصة":"واجب أول شهر (اختياري)");
+  fee.required=session;fee.min=session?"0.01":"0";fee.value=session?source.sessionPrice:"";
+  update();
+ };
+ from.onchange=chooseGroup;date.onchange=update;chooseGroup();
+ dialog.querySelector('button[type="button"]').onclick=()=>dialog.close();
+ dialog.addEventListener("close",()=>dialog.remove());
+ dialog.querySelector("form").onsubmit=event=>{
+  event.preventDefault();
+  const error=emciaTransferEnrollment(sid,from.value,to.value,date.value,fee.value);
+  if(error){dialog.querySelector("#transferError").textContent=tr(error);return;}
+  dialog.close();studentfile();
+ };
+ dialog.showModal();
+}
+function emciaDayBeforeTransfer(day){
+ const date=new Date(day+"T12:00:00Z");
+ date.setUTCDate(date.getUTCDate()-1);
+ return date.toISOString().slice(0,10);
+}
+function emciaTransferEnrollment(sid,fromId,toId,start,fee){
+ const e=by(db.e,fromId),group=by(db.g,toId);
+ if(!e||e.sid!==sid||e.active===false||e.end||!group||group.active===false||e.gid===toId)return "اختر فوجين مختلفين وصالحين للنقل.";
+ if(!emciaValidDate(start)||start>today()||start<=e.start)return "اختر تاريخ نقل بعد بداية الدراسة في الفوج السابق وإلى غاية اليوم.";
+ const month=start.slice(0,7);
+ if(db.e.some(x=>x.sid===sid&&x.gid===toId&&((x.active!==false&&!x.end)||x.end?.slice(0,7)>=month)))return "يوجد تسجيل في الفوج الجديد يتداخل مع فترة النقل.";
+ const end=emciaDayBeforeTransfer(start),session=e.billingMode==="session",amount=fee===""?null:Number(fee);
+ if((amount!==null&&(!Number.isFinite(amount)||amount<0))||(session&&!(amount>0)))return "أدخل مبلغاً صحيحاً.";
+ if([...db.att,...db.at2,...db.sc].some(x=>x.sid===sid&&x.gid===e.gid&&x.date>=start))return "يوجد سجل حضور أو حصص في الفوج السابق بعد تاريخ النقل.";
+ const next={id:uid(),sid,gid:toId,start,active:true,billingMode:session?"session":"monthly",sessionPrice:session?amount:null,fee:session?null:amount,reason:"نقل إلى فوج آخر",transferredFrom:e.id};
+ Object.assign(e,{end,active:false,stopMonthCharge:"yes",endReason:"نقل إلى فوج آخر",endedAt:new Date().toISOString(),transferredTo:next.id});
+ db.e.push(next);
+ save();
+ return "";
+}
 function studentfile(){
  const students=emciaStudentFileCandidates();
  if(!students.some(s=>s.id===(window.sfSid||'')))window.sfSid='';
@@ -4215,7 +4278,7 @@ function studentfile(){
  ].map(([label,value,id])=>`<div class="card"${id?` id="${id}"`:""}><div class="muted">${label}</div><bdi class="kpi">${value}</bdi></div>`).join("")}
  </div>
  ${emciaStudentReceiptsHTML(sid,extras)}
- <div class="card"><h3>التسجيلات والأفواج</h3>${ens.length?`<table><tr><th>الفوج</th><th>الأستاذ</th><th>بداية الدراسة</th><th>الحالة</th></tr>${ens.map(e=>{let g=by(db.g,e.gid);return`<tr><td>${esc(g?g.n:"—")}</td><td>${esc(g?objName(by(db.t,g.tid)):"—")}</td><td>${esc(e.start||"—")}</td><td>${e.end?"متوقف — "+esc(e.end):e.active?"نشط":"متوقف"}</td></tr>`}).join("")}</table>`:"<p>لا توجد تسجيلات.</p>"}</div>
+ <div class="card"><h3>التسجيلات والأفواج</h3> ${ens.some(e=>e.active!==false&&!e.end&&db.g.some(g=>g.id!==e.gid&&g.active!==false))?`<button data-transfer-learner="${esc(sid)}" onclick="emciaOpenGroupTransfer(this.dataset.transferLearner)">نقل إلى فوج آخر</button>`:""}${ens.length?`<table><tr><th>الفوج</th><th>الأستاذ</th><th>بداية الدراسة</th><th>الحالة</th></tr>${ens.map(e=>{let g=by(db.g,e.gid);return`<tr><td>${esc(g?g.n:"—")}</td><td>${esc(g?objName(by(db.t,g.tid)):"—")}</td><td>${esc(e.start||"—")}</td><td>${e.transferredTo?tr("انتقل إلى فوج آخر")+" — "+esc(e.end):e.end?"متوقف — "+esc(e.end):e.active?"نشط":"متوقف"}</td></tr>`}).join("")}</table>`:"<p>لا توجد تسجيلات.</p>"}</div>
  <div class="card"><h3>المتأخرات الحالية</h3><p class="muted">تبدأ المحاسبة من نونبر 2026، وتُحسب المستحقات بعد تطبيق التخفيضات السارية. تبقى تواريخ التسجيل وسجلات الأداءات التاريخية محفوظة دون إنشاء متأخرات عن الأشهر السابقة.</p>${debts.length?`<table><tr><th>الشهر</th><th>الفوج</th><th>المستحق</th><th>المؤدى</th><th>المتبقي</th></tr>${debts.map(x=>{let g=by(db.g,x.e.gid);return`<tr><td>${x.mm}</td><td>${esc(g?g.n:"—")}</td><td>${money(x.d)}</td><td>${money(x.pa)}</td><td><b>${money(x.rem)}</b></td></tr>`}).join("")}</table>`:"<p>✓ لا توجد متأخرات حالية.</p>"}</div>
  ${emciaAccountsHTML("",{sid})}
  <div class="card"><h3>الحضور والغياب</h3><p><b>حاضر:</b> ${c.present} | <b>غائب:</b> ${c.absent} | <b>متأخر:</b> ${c.late} | <b>بعذر:</b> ${c.excused}</p>${att.length?`<table><tr><th>التاريخ</th><th>الفوج</th><th>الحالة</th><th>ملاحظة</th></tr>${att.slice(0,30).map(a=>{let g=by(db.g,a.gid),lab={present:"حاضر",absent:"غائب",late:"متأخر",excused:"غياب بعذر"}[a.status]||"—";return`<tr><td>${a.date}</td><td>${esc(g?g.n:"—")}</td><td>${lab}</td><td>${esc(a.note||"")}</td></tr>`}).join("")}</table>`:"<p>لا توجد سجلات حضور بعد.</p>"}</div>
@@ -5233,7 +5296,7 @@ function emciaRepricePayments(state,split){
    const e=emciaBillingEnrollment(state.e,p.sid,p.gid,a.month,p.enrollmentId);if(!e)continue;
    const amount=Number(a.amount)||0,key=e.id+'|'+a.month,previous=totals.get(key)||0;
    let x=split(g,e,amount,a.month);
-   if(e.end||e.monthlySettlements?.some(x=>x.month===a.month)){
+   if((e.end&&(!e.transferredTo||a.month>e.end.slice(0,7)))||e.monthlySettlements?.some(x=>x.month===a.month)){
     const before=split(g,e,previous,a.month),after=split(g,e,previous+amount,a.month);
     x={teacher:after.teacher-before.teacher,emcia:after.emcia-before.emcia};
     const due=emciaEnrollmentMonth(e,a.month)?split(g,e,0,a.month).due:0;
@@ -5285,7 +5348,7 @@ function cloudPaymentSplit(g,e,amount,month){
  d*=terms.factor;dt*=terms.factor;de*=terms.factor;
  const due=Math.max(0,base-d),scale=due>0?Math.min(1,(Number(amount)||0)/due):0;
  const teacher=Math.max(0,base*rate-dt)*scale;
- const emcia=Math.max(0,base*(1-rate)-de)*scale+(e?.end||terms.settlement?0:Math.max(0,(Number(amount)||0)-due));
+ const emcia=Math.max(0,base*(1-rate)-de)*scale+((e?.end&&!e.transferredTo)||terms.settlement?0:Math.max(0,(Number(amount)||0)-due));
  return {teacher,emcia,due};
 }
 /* Shared discount allocation preview: informational only, never rewrites settled receipts. */
