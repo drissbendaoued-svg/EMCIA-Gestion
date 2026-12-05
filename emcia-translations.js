@@ -1088,6 +1088,7 @@ window.EMCIA_TRANSLATIONS = [
   ["اختر حصتين دون تداخل مع نفس الأستاذ.", "Choisissez deux séances sans chevauchement avec le même enseignant.", "Choose two non-overlapping lessons with the same teacher."],
   ["يوجد تسجيل مستقل في الفوج الثاني.", "Une inscription indépendante existe dans le second groupe.", "A separate enrollment exists in the second group."],
   ["هذا الفوج مرتبط بتوزيع حصص قائم لهذا المتعلم.", "Ce groupe est déjà utilisé dans la répartition des séances de cet élève.", "This group is already part of the learner’s split timetable."],
+  ["إجمالي التوصيل","Total du reçu","Receipt total"],
   ["النسبة","Taux","Rate"],
   ["النسبة الشهرية / الحصة","Taux mensuel / par séance","Monthly / per-lesson rate"],
   ["تطبق ابتداءً من شهر","Applicable à partir du mois de","Effective from"],

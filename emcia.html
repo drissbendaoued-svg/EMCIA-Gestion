@@ -3143,10 +3143,15 @@ function emciaUnifiedPaymentRows(){
  rows.sort((x,y)=>(y.p.date||y.p.month||"").localeCompare(x.p.date||x.p.month||"")||(y.p.createdAt||"").localeCompare(x.p.createdAt||""));
  return rows.map(({p,mode})=>{
   const allocations=mode==="monthly"?paymentAllocations(p):[];
-  const months=mode==="monthly"?allocations.map(x=>x.month):[(p.date||p.month||"").slice(0,7)];
+  const months=mode==="monthly"?[...new Set(allocations.map(x=>x.month))].filter(month=>allocatedAmountForMonth(p,month)>0):[(p.date||p.month||"").slice(0,7)];
+  const receiptAmount='<span data-receipt-amount>'+money(p.a)+'</span>';
+  const monthAmounts=mode==="monthly"?months.map(month=>{
+   const amount=allocatedAmountForMonth(p,month);
+   return '<span hidden data-amount-month="'+esc(month)+'">'+money(amount)+(amount!==Number(p.a)?'<br><small class="muted">'+esc(tr("إجمالي التوصيل"))+' '+money(p.a)+'</small>':'')+'</span>';
+  }).join(""):"";
   const action=mode==="extra"?'<button onclick="editSimple(\'oi\',\''+p.id+'\')">✏️</button><button class="danger" onclick="delTx(\'oi\',\''+p.id+'\')">🗑️</button>':mode==="session"?'<button title="تعديل دفعة الحصص" onclick="emciaEditSessionPayment(\''+p.id+'\')">✏️</button><button class="danger" title="حذف دفعة الحصص" onclick="emciaDeleteSessionPayment(\''+p.id+'\')">🗑️</button>':'<button onclick="editPayment(\''+p.id+'\')">✏️</button><button class="danger" onclick="delTx(\'p\',\''+p.id+'\')">🗑️</button>';
   const category=mode==="extra"?p.cat||"مدخول إضافي":mode==="session"?({instant:"فوري",advance:"مسبق",later:"لاحق"}[p.paymentTiming]||"دفعة حصص"):((p.type==="settlement"?"تسوية — ":"")+(allocations.map(x=>x.month+(allocations.length>1?" · "+money(x.amount):"")).join(" / ")||"—")+(+p.creditAmount>0?" — رصيد للمراجعة: "+money(p.creditAmount):""));
-  return '<tr data-months="'+esc(months.join(' '))+'" data-mode="'+mode+'" data-sid="'+esc(p.sid||'')+'" data-gid="'+esc(p.gid||'')+'"><td>'+esc(p.date||p.month||"—")+'</td><td>'+esc(name(db.s,p.sid))+'</td><td>'+esc(groupCompactName(by(db.g,p.gid)))+'</td><td>'+(mode==="extra"?"مدخول إضافي":mode==="session"?"بالحصة":"شهري")+'</td><td>'+money(p.a)+'</td><td>'+esc(p.receiptNo||"—")+'</td><td>'+esc(mode==="extra"&&!p.method?"—":paymentMethodLabel(p.method))+'</td><td>'+esc(category)+'</td><td class="actions">'+action+'</td></tr>';
+  return '<tr data-months="'+esc(months.join(' '))+'" data-mode="'+mode+'" data-sid="'+esc(p.sid||'')+'" data-gid="'+esc(p.gid||'')+'"><td>'+esc(p.date||p.month||"—")+'</td><td>'+esc(name(db.s,p.sid))+'</td><td>'+esc(groupCompactName(by(db.g,p.gid)))+'</td><td>'+(mode==="extra"?"مدخول إضافي":mode==="session"?"بالحصة":"شهري")+'</td><td>'+receiptAmount+monthAmounts+'</td><td>'+esc(p.receiptNo||"—")+'</td><td>'+esc(mode==="extra"&&!p.method?"—":paymentMethodLabel(p.method))+'</td><td>'+esc(category)+'</td><td class="actions">'+action+'</td></tr>';
  }).join("");
 }
 function emciaRefreshUnifiedPaymentHistory(mode){
@@ -3159,6 +3164,9 @@ function emciaFilterPaymentHistory(){
  const month=$("#paymentHistoryMonth")?.value;
  document.querySelectorAll("#unifiedPayments tr[data-mode]").forEach(tr=>{
   const student=name(db.s,tr.dataset.sid).toLocaleLowerCase();
+  const useMonth=!!month&&tr.dataset.mode==="monthly";
+  tr.querySelector("[data-receipt-amount]").hidden=useMonth;
+  tr.querySelectorAll("[data-amount-month]").forEach(amount=>{amount.hidden=!useMonth||amount.dataset.amountMonth!==month;});
   tr.style.display=(!month||tr.dataset.months.split(" ").includes(month))&&(!gid||tr.dataset.gid===gid)&&(!q||student.includes(q))?"":"none";
  });
 }
