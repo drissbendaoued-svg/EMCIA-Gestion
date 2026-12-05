@@ -155,6 +155,14 @@ assert.ok(w.eval("scheduleConflict({...db.sch[0],start:'15:00',end:'16:00'},'m1'
   const historyMonth=d.querySelector('#paymentHistoryMonth');
   historyMonth.value='2026-12';historyMonth.dispatchEvent(new w.Event('change'));
   assert.deepEqual([...d.querySelectorAll('#unifiedPayments tr[data-months]')].filter(row=>row.style.display!=='none').map(row=>row.cells[5].textContent).filter(x=>x!=='CANCELLED').sort(),['DEC-ONLY','SPLIT']);
+  const splitRow=[...d.querySelectorAll('#unifiedPayments tr[data-months]')].find(row=>row.cells[5].textContent==='SPLIT');
+  const visibleAmount=()=>[...splitRow.cells[4].children].find(amount=>!amount.hidden)?.textContent;
+  assert.match(visibleAmount(),/^400[.,]00/);
+  assert.match(visibleAmount(),/800[.,]00/);
+  historyMonth.value='2027-01';historyMonth.dispatchEvent(new w.Event('change'));
+  assert.match(visibleAmount(),/^400[.,]00/);
+  historyMonth.value='';historyMonth.dispatchEvent(new w.Event('change'));
+  assert.match(visibleAmount(),/^800[.,]00/);
   assert.match(statement.textContent,/تسبيقات الشهر المختار/);
   assert.match(statement.textContent,/550\.00 DH/);
   assert.match(statement.textContent,/SPLIT.*DEC-ONLY/s);
