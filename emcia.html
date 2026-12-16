@@ -2492,7 +2492,7 @@ function enroll(){
  <div id="edendBox" class="hidden"><label>آخر شهر للتخفيض</label><input id="edend" type="month"></div>
  <div id="edcustomBox" class="hidden"><label>حصة الأستاذ من التخفيض</label><input id="edteacher" type="number" min="0" value="0"><label>حصة المؤسسة من التخفيض</label><input id="edemcia" type="number" min="0" value="0"></div>
  </div><p class="muted">التخفيض لا يغيّر ثمن الفوج. في النظام الشهري يُطبّق شهرياً، وفي نظام الحصص يُحدد لكل حصة. يُوزّع أثره حسب الجهة التي تتحمله، ويبدأ احتسابه المالي مع تفعيل سجل الحصص في المرحلة المقبلة.</p></div></div>
- <div class="card emcia-enrollment-list"><h3>لائحة التسجيلات في الأفواج</h3><div class="row emcia-enrollment-list-filters" dir="rtl"><input id="enrollListQuery" placeholder="بحث باسم المتعلم أو الفوج" oninput="emciaFilterEnrollmentList()"><select id="enrollListGroup" onchange="emciaFilterEnrollmentList()"><option value="">— جميع الأفواج —</option>${db.g.map(g=>`<option value="${g.id}">${esc(groupCompactName(g))}</option>`).join("")}</select><select id="enrollListMode" onchange="emciaFilterEnrollmentList()"><option value="">— جميع الأنظمة —</option><option value="monthly">شهري</option><option value="session">بالحصة</option></select></div><div class="emcia-enrollment-table-scroll"><table id="enrollListTable"><tr><th>المتعلم</th><th>الفوج</th><th>بداية الدراسة</th><th>نظام الأداء</th><th>الاستحقاق</th><th>الاستثناء</th><th>التخفيض</th><th>الحالة</th><th></th></tr>${[...db.e].reverse().map(o=>{let g=by(db.g,o.gid);return `<tr data-enrollment-id="${o.id}"><td>${esc(name(db.s,o.sid))}</td><td>${esc(groupCompactName(by(db.g,o.gid)))}</td><td>${o.start||"—"}</td><td>${o.billingMode==="session"?"بالحصة":"شهري"}</td><td>${o.billingMode==="session"?money(o.sessionPrice)+" / حصة":money(o.fee==null?g?.f:o.fee)}</td><td>${esc(o.reason)}</td><td>${discountSummary(o)}</td><td>${o.studyStatus==="stopped"?"متوقف منذ "+esc(o.stoppedOn||""):o.active?"نشط":"غير نشط"}</td><td class="actions"><button onclick="editEnroll('${o.id}')">✏️</button>${o.active?"":`<button class="ok" onclick="activateObj('e','${o.id}')">✓ تنشيط</button>`}<button class="danger" onclick="delEnroll('${o.id}')">🗑️</button></td></tr>`}).join("")}</table></div></div>`;
+ <div class="card emcia-enrollment-list"><h3>لائحة التسجيلات في الأفواج</h3><div class="row emcia-enrollment-list-filters" dir="rtl"><input id="enrollListQuery" placeholder="بحث باسم المتعلم أو الفوج" oninput="emciaFilterEnrollmentList()"><select id="enrollListGroup" onchange="emciaFilterEnrollmentList()"><option value="">— جميع الأفواج —</option>${db.g.map(g=>`<option value="${g.id}">${esc(groupCompactName(g))}</option>`).join("")}</select><select id="enrollListMode" onchange="emciaFilterEnrollmentList()"><option value="">— جميع الأنظمة —</option><option value="monthly">شهري</option><option value="session">بالحصة</option></select></div><div class="emcia-enrollment-table-scroll"><table id="enrollListTable"><tr><th>المتعلم</th><th>الفوج</th><th>بداية الدراسة</th><th>نظام الأداء</th><th>الاستحقاق</th><th>الاستثناء</th><th>التخفيض</th><th>الحالة</th><th></th></tr>${[...db.e].reverse().map(o=>{let g=by(db.g,o.gid);return `<tr data-enrollment-id="${o.id}"><td>${esc(name(db.s,o.sid))}</td><td>${esc(groupCompactName(by(db.g,o.gid)))}</td><td>${o.start||"—"}</td><td>${o.billingMode==="session"?"بالحصة":"شهري"}</td><td>${o.billingMode==="session"?money(o.sessionPrice)+" / حصة":money(emciaMonthlyTerms(g,o,nowMonth()).regular)}</td><td>${esc(o.reason)}</td><td>${discountSummary(o)}</td><td>${o.studyStatus==="stopped"?"متوقف منذ "+esc(o.stoppedOn||""):o.active?"نشط":"غير نشط"}</td><td class="actions"><button onclick="editEnroll('${o.id}')">✏️</button>${o.active?"":`<button class="ok" onclick="activateObj('e','${o.id}')">✓ تنشيط</button>`}<button class="danger" onclick="delEnroll('${o.id}')">🗑️</button></td></tr>`}).join("")}</table></div></div>`;
  let ep=$("#enroll");
  if(ep)ep.addEventListener("pointerdown",e=>{
    if(e.target.closest("button,select,input,label") && !e.target.closest("#enrollSuccess")) hideEnrollSuccess()
@@ -2535,7 +2535,9 @@ function emciaEnrollmentDate(e,d){return !!(e&&d&&(!e.start||e.start<=d)&&(e.act
 function emciaBillingHistory(e){return e.active!==false||!!e.end}
 function emciaBillingEnrollment(list,sid,gid,m,id){return list.find(e=>e.id===id&&e.sid===sid&&e.gid===gid)||list.filter(e=>e.sid===sid&&e.gid===gid&&emciaEnrollmentMonth(e,m)).sort((a,b)=>(b.start||'').localeCompare(a.start||''))[0]||list.filter(e=>e.sid===sid&&e.gid===gid&&(!m||!e.start||e.start.slice(0,7)<=m)).sort((a,b)=>(b.start||'').localeCompare(a.start||''))[0]}
 function emciaMonthlyTerms(g,e,m){
- const regular=Math.max(0,Number(e?.start?.slice(0,7)===m&&e?.fee!=null?e.fee:g?.f)||0);
+ const firstMonthFee=e?.start?.slice(0,7)===m?e.fee:null;
+ const recurringFee=e?.monthlyFeeFrom&&m>=e.monthlyFeeFrom?e.monthlyFee:null;
+ const regular=Math.max(0,Number(firstMonthFee??recurringFee??g?.f)||0);
  const settlement=e?.monthlySettlements?.find(x=>x.month===m);
  const base=settlement?Math.round(Number(settlement.count)*Number(settlement.unitPrice)*100)/100:regular;
  return {base,regular,factor:settlement?(regular>0?base/regular:0):1,settlement};
@@ -2634,7 +2636,8 @@ function editEnroll(id){
  const modal=document.createElement("div");modal.id="emciaEnrollEditDialog";
  modal.style.cssText="position:fixed;inset:0;z-index:999999;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:12px;box-sizing:border-box;direction:rtl";
  modal.innerHTML='<div role="dialog" aria-modal="true" aria-label="تعديل التسجيل والتخفيض" style="background:#fff;color:#142638;border-radius:16px;width:min(100%,480px);max-height:90dvh;overflow:auto;padding:18px;box-sizing:border-box;box-shadow:0 8px 30px #0004"><h3 style="margin:0 0 14px">تعديل التسجيل والتخفيض</h3>'+
- '<label style="display:block;margin:10px 0 4px">'+(session?'ثمن الحصة':'الواجب الخاص (اتركه فارغاً لاعتماد ثمن الفوج)')+'</label><input id="eeFee" type="number" min="0" step="0.01" value="'+(session?(Number(o.sessionPrice)||0):(o.fee==null?'':Number(o.fee)))+'" style="width:100%;box-sizing:border-box">'+
+ '<label style="display:block;margin:10px 0 4px">'+(session?'ثمن الحصة':'واجب الشهر الأول (اختياري)')+'</label><input id="eeFee" type="number" min="0" step="0.01" value="'+(session?(Number(o.sessionPrice)||0):(o.fee==null?'':Number(o.fee)))+'" style="width:100%;box-sizing:border-box">'+
+ (session?'':'<label for="eeMonthlyFee">واجب شهري خاص (اختياري)</label><input id="eeMonthlyFee" type="number" min="0" step="0.01" value="'+esc(o.monthlyFee??"")+'"><label for="eeMonthlyFeeFrom">شهر بداية الواجب الخاص</label><input id="eeMonthlyFeeFrom" type="month" value="'+esc(o.monthlyFeeFrom||nowMonth())+'">')+
  (session?'':'<label style="display:block;margin:10px 0 4px">سبب التعديل</label><input id="eeReason" type="text" value="'+esc(o.reason||"").replace(/"/g,"&quot;")+'" style="width:100%;box-sizing:border-box">')+
  '<label style="display:block;margin:10px 0 4px">قيمة التخفيض (درهم)</label><input id="eeDiscount" type="number" min="0" step="0.01" value="'+(Number(o.discountAmount)||0)+'" style="width:100%;box-sizing:border-box">'+
  '<label style="display:block;margin:10px 0 4px">الجهة المتحملة للتخفيض</label><select id="eeBearer" style="width:100%">'+'<option value="">اختر جهة</option>'+options(bearerOptions,Number(o.discountAmount)>0?(o.discountBearer||""):"")+'</select>'+
@@ -2660,6 +2663,10 @@ function editEnroll(id){
    const st=$e("eeStart").value,tr=$e("eeTerm").value;
    if(d>0&&!/^\d{4}-\d{2}$/.test(st))return err("اختر شهر بداية التخفيض");
    if(d>0&&tr==="date"&&(!/^\d{4}-\d{2}$/.test($e("eeEnd").value)||$e("eeEnd").value<st))return err("اختر شهر نهاية صحيحاً");
+   const monthlyFee=$e("eeMonthlyFee").value,monthlyFeeFrom=$e("eeMonthlyFeeFrom").value;
+   if(monthlyFee!==""&&(!Number.isFinite(Number(monthlyFee))||Number(monthlyFee)<0||!/^\d{4}-(0[1-9]|1[0-2])$/.test(monthlyFeeFrom)||monthlyFeeFrom<o.start.slice(0,7)))return err("تحقق من المبالغ المدخلة ومن شهر بداية الواجب الخاص");
+   updates.monthlyFee=monthlyFee===""?null:Number(monthlyFee);
+   updates.monthlyFeeFrom=monthlyFee===""?"":monthlyFeeFrom;
    updates.fee=fee===""?null:Number(fee);updates.reason=$e("eeReason").value;updates.discountStart=d>0?st:"";updates.discountTerm=d>0?tr:"";updates.discountEnd=d>0&&tr==="date"?$e("eeEnd").value:"";
   }
   Object.assign(o,updates);document.activeElement?.blur?.();modal.remove();save();enroll();
@@ -5357,7 +5364,9 @@ function emciaEnrollmentDate(e,d){return !!(e&&d&&(!e.start||e.start<=d)&&(e.act
 function emciaBillingHistory(e){return e.active!==false||!!e.end}
 function emciaBillingEnrollment(list,sid,gid,m,id){return list.find(e=>e.id===id&&e.sid===sid&&e.gid===gid)||list.filter(e=>e.sid===sid&&e.gid===gid&&emciaEnrollmentMonth(e,m)).sort((a,b)=>(b.start||'').localeCompare(a.start||''))[0]||list.filter(e=>e.sid===sid&&e.gid===gid&&(!m||!e.start||e.start.slice(0,7)<=m)).sort((a,b)=>(b.start||'').localeCompare(a.start||''))[0]}
 function emciaMonthlyTerms(g,e,m){
- const regular=Math.max(0,Number(e?.start?.slice(0,7)===m&&e?.fee!=null?e.fee:g?.f)||0);
+ const firstMonthFee=e?.start?.slice(0,7)===m?e.fee:null;
+ const recurringFee=e?.monthlyFeeFrom&&m>=e.monthlyFeeFrom?e.monthlyFee:null;
+ const regular=Math.max(0,Number(firstMonthFee??recurringFee??g?.f)||0);
  const settlement=e?.monthlySettlements?.find(x=>x.month===m);
  const base=settlement?Math.round(Number(settlement.count)*Number(settlement.unitPrice)*100)/100:regular;
  return {base,regular,factor:settlement?(regular>0?base/regular:0):1,settlement};
