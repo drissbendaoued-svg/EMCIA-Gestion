@@ -5018,7 +5018,13 @@ function emciaTeacherDiscountReport(tid,month){
 }
 
 function teacherExportData(tid,m){
- const accounts=emciaAccountRows(m,{tid}),groups=db.g.filter(g=>g.tid===tid);
+ const monthEnd=emciaMonthEnd(m),day=today();
+ const cutoff=monthEnd<day?monthEnd:day;
+ const accounts=emciaAccountRows(m,{tid}).filter(r=>
+  r.paid>0||r.teacher!==0||db.e.some(e=>e.sid===r.sid&&e.gid===r.gid&&
+   (e.billingMode==="session"?"session":"monthly")===r.mode&&emciaEnrollmentDate(e,cutoff))
+ );
+ const groups=db.g.filter(g=>g.tid===tid);
  return {teacher:by(db.t,tid),month:m,groups:groups.map(g=>{
   const rows=accounts.filter(r=>r.gid===g.id).map(r=>{
    const relevant=db.e.filter(e=>e.sid===r.sid&&e.gid===g.id&&e.billingMode!=="session"&&emciaEnrollmentMonth(e,m)&&!(e.end&&e.end.slice(0,7)===m&&e.stopMonthCharge!=="yes")).filter(e=>e.active!==false||!db.e.some(other=>other!==e&&other.sid===e.sid&&other.gid===e.gid&&other.active!==false&&emciaEnrollmentMonth(other,m)));
