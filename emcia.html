@@ -797,6 +797,28 @@ main .page:not(#workspace):not(#home) textarea:focus-visible{outline:2px solid #
 }
 @media(max-width:370px){#financeoperations .row>.card{flex-basis:100%!important}}
 </style>
+<style>
+#ec{max-width:100%;min-width:0}
+#ec summary{cursor:pointer;font-weight:800}
+#ec button,#ec input{width:auto;min-height:0;margin:0;padding:6px 10px;font-size:14px}
+#ec .ec-tools,#ec aside{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+#ec .ec-body{display:grid;grid-template-columns:minmax(0,1fr) 180px;gap:10px}
+#ec aside{grid-column:2;grid-row:1;flex-direction:column}
+#ec aside label{display:flex;align-items:center;gap:5px;font-size:13px;margin:0}
+#ec aside input{width:18px;height:18px;flex:none}
+#ec aside label button{margin-inline-start:auto;font-size:11px;padding:4px}
+#ec button[aria-pressed=true],#ec .current button[data-day]{background:#087c83;color:white}
+#ec .ec-days{display:grid;grid-template-columns:repeat(7,minmax(115px,1fr));overflow:auto;max-height:70vh;align-items:stretch;gap:3px}
+#ec .day{grid-template-columns:1fr}
+#ec section{display:block;padding:3px;background:#829bb012;text-align:center;border-radius:9px}
+#ec section button{width:100%;display:block;margin:0 0 4px;white-space:normal;padding:6px 3px;line-height:1.5;font-size:13px}
+#ec button[data-event]{background:var(--teacher)!important;color:white!important;border:0}
+#ec .month button[data-event]{font-size:12px;padding:3px}
+#ec .outside{opacity:.65}
+#ec dialog{border:0;border-radius:16px;padding:24px;min-width:min(320px,85vw);text-align:center}
+#ec dialog::backdrop{background:#10294177}
+@media(max-width:900px){#ec .ec-body{display:block}#ec aside{flex-direction:row}#ec aside label{padding:3px}}
+</style>
 </head>
 <body><div id="authGate"><div class="panel"><div class="emcia-login-top"><div class="emcia-display-controls">
 <button class="emcia-theme-toggle" type="button" data-toggle-theme aria-label="التبديل إلى الوضع الليلي"></button>
@@ -1030,6 +1052,7 @@ function applyLang(){
 function setLang(lang){
  LANG=lang==="fr"||lang==="en"?lang:"ar";
  try{localStorage.setItem("emcia_lang",LANG)}catch(e){}
+ if(document.getElementById("ec")){document.querySelector("#ec summary").textContent=LANG==="fr"?"Calendrier scolaire · Essai":LANG==="en"?"School calendar · Preview":"التقويم الدراسي · تجريبي";if(document.getElementById("ec").open)emciaAgenda(document.getElementById("ecRoot"))}
  if(document.querySelector("#reportcenter.active #rcPreview .rc-paper"))rcBuildReport();
  applyLang();
 }
@@ -4567,11 +4590,81 @@ function emciaScheduleDayLists(){
   }).join('')}</table></div>`:`<p class="muted">${('لا توجد حصص مبرمجة في هذا اليوم.')}</p>`}</details>`;
  }).join('');
 }
+function emciaAgenda(root){
+ const t=(ar,fr,en)=>LANG==="fr"?fr:LANG==="en"?en:ar;
+ const today=emciaLocalDay(), iso=d=>d.toISOString().slice(0,10), date=s=>new Date(s+"T12:00:00Z");
+ const shift=(s,n)=>{const d=date(s);d.setUTCDate(d.getUTCDate()+n);return iso(d)};
+ const monday=s=>shift(s,-((date(s).getUTCDay()+6)%7));
+ const fmt=(s,opts)=>date(s).toLocaleDateString(LANG==="ar"?"ar-MA":LANG,{...opts,timeZone:"UTC"});
+ let focus=today,mode=innerWidth<700?"day":"week",hidden=new Set();
+ const palette=["#126c99","#9a4c13","#146255","#924d85","#414a9f","#82532a"];
+ function color(n,i){
+  const match=[/إدريس|ادريس|driss/i,/وصال|ouissal/i,/حفيظ|hafid/i,/أنوار|انوار|anouar/i,/هلال|hlalia/i,/زينب|zineb/i,/كمال|kamal/i,/زكريا|zakaria/i].findIndex(r=>r.test(n));
+  return ["#be2429","#2255ac","#a94c05","#007b71","#b53767","#895440","#797415","#87459b"][match]||palette[i%palette.length];
+ }
+ const groups=new Map(db.g.map(g=>[g.id,g]));
+ const lessons=db.sch.filter(s=>s.active!==false&&groups.has(s.gid)).sort((a,b)=>a.start.localeCompare(b.start));
+ const teachers=new Map();
+ for(const s of lessons){
+  const id=groups.get(s.gid).tid,n=objName(by(db.t,id)||{})||"—";
+  if(!teachers.has(id))teachers.set(id,{n,c:color(n,teachers.size)});
+ }
+ const ids=[...teachers.keys()];
+ const labels={day:t("يوم","Jour","Day"),week:t("أسبوع","Semaine","Week"),month:t("شهر","Mois","Month")};
+ function draw(){
+  const first=focus.slice(0,7)+"-01", start=mode==="day"?focus:monday(mode==="month"?first:focus);
+  const len=mode==="month"?42:mode==="week"?7:1;
+  const days=Array.from({length:len},(_,i)=>shift(start,i));
+  const events=[];
+  const columns=days.map(d=>{
+   const list=lessons.filter(s=>!hidden.has(groups.get(s.gid).tid)&&(s.sessionDate?s.sessionDate===d:s.day===dayAr(d)));
+   return `<section class="${d===today?'current':''} ${mode==='month'&&!d.startsWith(first.slice(0,7))?'outside':''}"><button data-day="${d}">${fmt(d,{weekday:"short",day:"numeric",month:"short"})}</button>${list.map(s=>{
+    const g=groups.get(s.gid),teacher=teachers.get(g.tid),absent=teacherSessionRecord(s.id,d)?.status==="absent";
+    const i=events.push({s,d,g,teacher,absent})-1;
+    return `<button data-event="${i}" style="--teacher:${absent?'#626975':teacher.c}" title="${esc(g.n+' · '+teacher.n+' · '+s.start+'–'+s.end)}"><bdi dir="ltr">${s.start}–${s.end}</bdi><br>${absent?'✕ ':''}${s.type==='makeup'?'↺ ':''}<bdi>${esc(g.linkCode||g.n)}</bdi>${mode==='day'?'<br>'+esc(teacher.n)+' · '+esc(by(db.rooms,s.rid)?.n):''}</button>`;
+   }).join('')||'—'}</section>`;
+  }).join('');
+  root.innerHTML=`<div class="ec-tools"><button data-step="-1">${t("السابق","Précédent","Previous")}</button><button data-today>${t("اليوم","Aujourd’hui","Today")}</button><button data-step="1">${t("التالي","Suivant","Next")}</button><input aria-label="${t("التاريخ","Date","Date")}" type="date" value="${focus}">${Object.entries(labels).map(([k,v])=>`<button data-mode="${k}" aria-pressed="${mode===k}">${v}</button>`).join('')}</div>
+  <p class="muted">${t("عرض تجريبي حسب استعمال الزمن الحالي. المواعيد السابقة قد تختلف عن الحصص المنجزة.","Aperçu selon l’horaire actuel. Les séances passées peuvent différer.","Preview based on the current timetable. Past sessions may differ.")} · ↺ ${t("تعويض","Rattrapage","Makeup")} · ✕ ${t("غياب الأستاذ","Professeur absent","Teacher absent")}</p>
+  <div class="ec-body"><aside><button data-all>${t("الجميع","Tous","All")}</button>${ids.map((id,i)=>`<label><input type="checkbox" data-teacher="${i}" style="accent-color:${teachers.get(id).c}" ${hidden.has(id)?'':'checked'}>${esc(teachers.get(id).n)}<button data-only="${i}">${t("فقط","Seul","Only")}</button></label>`).join('')}</aside>
+  <div class="ec-days ${mode}">${columns}</div></div><dialog></dialog>`;
+  root.onclick=e=>{
+   const b=e.target.closest("button");if(!b)return;
+   const a=b.dataset;
+   if("event" in a){
+    const {s,d,g,teacher,absent}=events[a.event],box=root.querySelector('dialog'),st=sessionAttendanceStatus(s,d);
+    box.innerHTML=`<button data-close>×</button><h3>${esc(g.n)}</h3>${esc(teacher.n)} · ${esc(by(db.rooms,s.rid)?.n)}<p><bdi dir="ltr">${d} · ${s.start}–${s.end}</bdi></p><p>${absent?t("غياب الأستاذ","Professeur absent","Teacher absent"):esc(tr(st.label))} · ${st.marked}/${st.n}</p><button data-open>${t("فتح سجل الحضور","Ouvrir les présences","Open attendance")}</button>`;
+    box.querySelector('[data-close]').onclick=()=>box.close();
+    box.querySelector('[data-open]').onclick=()=>{box.close();emciaOpenAttendanceSession(d,"m:"+s.id,s.gid)};
+    box.showModal();return;
+   }
+   if(a.step){
+    if(mode==="month"){const d=date(first);d.setUTCMonth(d.getUTCMonth()+Number(a.step));focus=iso(d)}
+    else focus=shift(focus,a.step*len);
+   }else if(a.day){focus=a.day;mode="day"}
+   else if(a.mode)mode=a.mode;
+   else if("today" in a)focus=today;
+   else if("all" in a)hidden.clear();
+   else if("only" in a)hidden=new Set(ids.filter(id=>id!==ids[a.only]));
+   else return;
+   draw();
+  };
+  root.onchange=e=>{
+   const x=e.target;
+   if(x.type==="date"){if(!emciaValidDate(x.value))return;focus=x.value}
+   else if(x.type==="checkbox")hidden[x.checked?'delete':'add'](ids[x.dataset.teacher]);
+   else return;
+   draw();
+  };
+ }
+ draw();
+}
 function schedule(){
- $("#schedule").innerHTML=`<details class="card schedule-add-panel" id="schedule-add-panel"><summary>${("إضافة حصة")}</summary><div class="schedule-add-content"><p class="muted">يمكن الآن تحديد نوع الحصة وتعديل الحصص الموجودة دون حذفها.</p>
+ $("#schedule").innerHTML=`<details id="ec" class="card"><summary>${LANG==='fr'?'Calendrier scolaire · Essai':LANG==='en'?'School calendar · Preview':'التقويم الدراسي · تجريبي'}</summary><div id="ecRoot"></div></details><details class="card schedule-add-panel" id="schedule-add-panel"><summary>${("إضافة حصة")}</summary><div class="schedule-add-content"><p class="muted">يمكن الآن تحديد نوع الحصة وتعديل الحصص الموجودة دون حذفها.</p>
  <div class="row emcia-schedule-add-grid"><div><label>الفوج</label><select id="scG"><option value="">— اختر الفوج —</option>${db.g.filter(x=>x.active).map(x=>`<option value="${x.id}">${esc(x.linkCode||x.n)}</option>`).join("")}</select></div><div id="scWeekday"><label>اليوم</label><select id="scD">${["الاثنين","الثلاثاء","الأربعاء","الخميس","الجمعة","السبت","الأحد"].map(x=>`<option>${x}</option>`).join("")}</select></div><div id="scDateBox" hidden><label for="scDate">تاريخ الحصة</label><input type="date" id="scDate"></div><div><label>بداية الحصة</label><input id="scS" type="time"></div><div><label>نهاية الحصة</label><input id="scE" type="time"></div><div><label>رقم القاعة</label><select id="scR"><option value="">— اختر القاعة —</option>${db.rooms.filter(x=>x.active).map(x=>`<option value="${x.id}">${esc(x.n)}</option>`).join("")}</select></div><div><label>نوع الحصة</label><select id="scType" onchange="onSessionTypeChange()">${sessionTypeOptions()}</select></div><button onclick="addSchedule()">إضافة الحصة</button></div>
  <div id="makeupBox" class="hidden" style="margin-top:10px"><label>الحصة التي تعوضها هذه الحصة (اختياري)</label><select id="scMakeup">${editableScheduleOptions()}</select></div></div></details>
  ${emciaScheduleGrid()}\n <div class="card"><h3>قائمة الحصص والتعديل</h3>${emciaScheduleDayLists()}</div>`;
+ $("#ec").ontoggle=()=>{if($("#ec")?.open&&!$("#ecRoot").children.length)emciaAgenda($("#ecRoot"))};
 }
 function roomLoadText(r){let max=0;db.sch.filter(s=>s.active!==false&&s.rid===r.id).forEach(s=>{max=Math.max(max,db.e.filter(e=>emciaEnrollmentDate(e,today())&&e.gid===s.gid).length)});return max>r.cap?`⚠️ تجاوز السعة (${max}/${r.cap})`:"سليمة"}
 function addSchedule(){
