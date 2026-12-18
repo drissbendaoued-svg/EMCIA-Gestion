@@ -2,7 +2,7 @@ const assert=require('node:assert/strict'),src=require('fs').readFileSync(__dirn
 const fn=n=>{const i=src.indexOf('function '+n+'(');assert.ok(i>=0,n);return src.slice(i,src.indexOf('\nfunction ',i+1))};
 const db={sch:[{id:'weekly',day:'الجمعة',gid:'g',start:'17:00',end:'18:00',rid:'r',active:true}],att:[],at2:[],tatt:[],g:[{id:'g',n:'French',tid:'t'}],t:[{id:'t',n:'أنوار'}],rooms:[{id:'r',n:'2'}],e:[{sid:'kid',gid:'g'}]},by=(a,id)=>a.find(x=>x.id===id),today=()=>'2026-12-18',emciaLocalDay=today,emciaEnrollmentDate=()=>true,save=()=>{},emciaScheduleLearners=()=>db.e,emciaRole=()=>'secretary',window={EMCIA_I18N:{accountDisplayName:'Test'}};
 let id=0;const uid=()=>String(++id),shift=(s,n)=>new Date(Date.parse(s)+86400000*n).toISOString().slice(0,10);
-const base=['emciaValidDate','overlap','scheduleConflict','teacherSessionRecord','dayAr','ecPartner','ecRecorded','ecAudit','ecPlan','ecApply','ecMarkTeacher','emciaScheduledCount','emciaSaveTimedAttendance'].map(fn).join('\n');
+const base=['emciaOccurs','emciaValidDate','overlap','scheduleConflict','teacherSessionRecord','dayAr','ecPartner','ecRecorded','ecAudit','ecPlan','ecApply','ecMarkTeacher','emciaScheduledCount','emciaSaveTimedAttendance'].map(fn).join('\n');
 eval(base+`
 const s=db.sch[0],plan=(d,to,end=d,makeup=false)=>ecPlan(s,d,to,'18:30','19:30','r',end,makeup,shift);
 assert.throws(()=>plan('2026-12-11','2026-12-19'));

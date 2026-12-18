@@ -7,10 +7,10 @@ const uid=()=>String(++seq),alert=m=>problems.push(m),confirm=m=>{summary=m;retu
 $("#scShared").querySelectorAll=()=>selected.map(value=>({value}));
 function add(day,gid,extras=[],start="10:00",room="r"){
  selected=extras;
- for(const [key,value] of Object.entries({scG:gid,scD:day,scS:start,scE:"11:30",scR:room,scType:"official"}))$("#"+key).value=value;
+ for(const [key,value] of Object.entries({scStartDate:"2026-12-01",scG:gid,scD:day,scS:start,scE:"11:30",scR:room,scType:"official"}))$("#"+key).value=value;
  api.addSchedule();
 }
-const api=eval(["sharedText","sameClassSlot","sharedPeers","addSharedClass","addSchedule","scheduleConflict","overlap","ecAudit"].map(fn).join("\n")+"\n;({addSchedule,sharedPeers})");
+const api=eval(["emciaValidDate","sharedText","sameClassSlot","sharedPeers","addSharedClass","addSchedule","scheduleConflict","overlap","ecAudit"].map(fn).join("\n")+"\n;({addSchedule,sharedPeers})");
 add("Mon","A",["B"]);add("Wed","A");add("Wed","B");add("Fri","B");
 assert.equal(db.sch.length,5);
 assert.equal(db.sch.filter(s=>s.gid==="A").length,2);
