@@ -5,7 +5,7 @@
 <title>EMCIA Gestion</title>
 <script src="./emcia-translations.js"></script>
 <script src="./emcia-i18n.js"></script>
-<meta name="emcia-release" content="2026.11.17.2">
+<meta name="emcia-release" content="2026.12.18.1">
 <meta name="application-name" content="EMCIA Gestion">
 <meta name="apple-mobile-web-app-title" content="EMCIA Gestion">
 <meta name="theme-color" content="#102a43">
@@ -846,7 +846,7 @@ main .page:not(#workspace):not(#home) textarea:focus-visible{outline:2px solid #
 <summary id="emcia-sync-indicator" data-sync-state="pending" aria-label="حالة الاتصال والمزامنة"><span aria-hidden="true"></span></summary>
 <div id="emcia-cloud-detail" aria-hidden="true"></div>
 </details>
-<small id="emcia-release" dir="ltr">2026.11.17.2</small>
+<button type="button" data-emcia-untranslated id="emcia-release" dir="ltr">2026.12.18.1</button>
 <span id="emcia-cloud-status" class="emcia-visually-hidden" role="status" aria-live="polite"></span>
 </div>
 </header>
@@ -1050,7 +1050,7 @@ function emciaLocalizedDocumentHTML(html){
  return template.innerHTML;
 }
 function applyLang(){
- document.documentElement.lang=LANG;
+ document.documentElement.lang=LANG;window.refreshUpdateLabel?.();
  document.documentElement.dir=LANG==="ar"?"rtl":"ltr";
  document.body.classList.toggle("rtl-ui",LANG==="ar");
  document.body.classList.toggle("ltr-ui",LANG!=="ar");
@@ -5873,6 +5873,7 @@ async function flushCloud(){
  finally{saving=false;if(dirty&&!blocked)flushCloud();}
 }
 let cashQueue=Promise.resolve(),cashPending=0;
+window.emciaUpdateSafe=()=>started&&!blocked&&!dirty&&!saving&&!cashPending;
 window.addEventListener('beforeunload',event=>{if(cashPending>0){event.preventDefault();event.returnValue='';}});
 async function cashWrite(collection,action,record){
  if(canFinance())return; // Director and accountant use the existing atomic financial save.
@@ -6613,5 +6614,69 @@ if(window.fetch){
 if ('serviceWorker' in navigator && window.isSecureContext) {
  navigator.serviceWorker.register('./sw.js').catch(error => console.warn('EMCIA service worker registration failed', error));
 }
+</script>
+<style>
+#emcia-release{background:none;color:inherit;border:0;padding:4px 0;min-height:32px;width:auto;min-width:0;cursor:pointer;text-decoration:underline dotted;text-underline-offset:4px}
+#emcia-release.available{color:#ffdc7d}
+#releaseNotice{position:fixed;inset:70px auto auto 50%;transform:translateX(-50%);width:min(92vw,390px);box-sizing:border-box;background:#102a43;color:white;padding:14px 18px;box-shadow:0 8px 32px #0004;border:1px solid #6496bd;border-radius:16px;z-index:2147483600;text-align:center}
+#releaseNotice[hidden],#releaseNotice [hidden]{display:none!important}
+#releaseNotice button{width:auto;margin:8px 5px 0;padding:6px 14px;background:#edf6ff;color:#123452}
+#releaseNotice button:first-of-type{background:#ffdc7d}
+</style>
+<div id="releaseNotice" data-emcia-untranslated hidden><div role="status" aria-live="polite"></div><button type="button" hidden></button><button type="button"></button></div>
+<script>
+(function emciaUpdateNotice(){
+ const badge=document.getElementById("emcia-release"),panel=document.getElementById("releaseNotice");
+ const current=document.querySelector('meta[name="emcia-release"]').content;
+ const [apply,dismiss]=panel.querySelectorAll("button");
+ const t=(ar,fr,en)=>({fr,en}[document.documentElement.lang]||ar);
+ const label=()=>t("التحقق من التحديثات","Rechercher une mise à jour","Check for updates");
+ const newer=(a,b)=>a.localeCompare(b,"en",{numeric:true})>0;
+ const key="emcia-last-release";
+ let busy=false,last=0,next="",defer=0,timer;
+ function show(message,offer=false){
+  clearTimeout(timer);
+  panel.firstElementChild.textContent=message;
+  apply.hidden=!offer;apply.textContent=t("تحديث الآن","Mettre à jour","Update now");
+  dismiss.textContent=offer?t("لاحقاً","Plus tard","Later"):t("إغلاق","Fermer","Close");
+  panel.hidden=false;
+  if(!offer)timer=setTimeout(()=>panel.hidden=true,7000);
+ }
+ dismiss.onclick=()=>{panel.hidden=true;defer=Date.now()+30*60000};
+ apply.onclick=()=>{
+  if(!next)return;
+  if(!window.emciaUpdateSafe?.())return show(t("انتظر اكتمال المزامنة قبل التحديث","Attendez la fin de la synchronisation","Wait for sync to finish"),true);
+  if(!confirm(t("سيعاد فتح الصفحة. تأكد من حفظ أي إدخال قبل المتابعة.","La page sera rechargée. Enregistrez vos saisies avant de continuer.","The page will reload. Save any unfinished entries first.")))return;
+  const url=new URL(location.href);url.searchParams.set("v",next);
+  location.replace(url.href);
+ };
+ async function check(manual=false){
+  if(busy||(!manual&&(document.hidden||Date.now()-last<60000)))return;
+  busy=true;last=Date.now();
+  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),12000);
+  try{
+   const r=await fetch("./emcia.html?release-check="+Date.now(),{cache:"no-store",headers:{Range:"bytes=0-1023"},signal:controller.signal});
+   if(!r.ok)throw Error();
+   const match=(await r.text()).match(/<meta name="emcia-release" content="(\d{4}\.\d{2}\.\d{2}\.\d+)"/);
+   if(!match||newer(current,match[1]))throw Error();
+   next=newer(match[1],current)?match[1]:"";
+   badge.classList.toggle("available",!!next);
+   if(next){
+    if(manual||Date.now()>=defer)show(t("تحديث جديد متاح","Mise à jour disponible","Update available")+" · "+next,true);
+   }else if(manual)show(t("التطبيق محدّث","Application à jour","Up to date")+" · "+current);
+  }catch{if(manual)show(t("تعذر التحقق من التحديث. حاول مجدداً.","Vérification impossible. Réessayez.","Update check failed. Try again."))}
+  finally{busy=false;clearTimeout(timeout)}
+ }
+ window.refreshUpdateLabel=()=>{badge.title=label()};window.refreshUpdateLabel();badge.onclick=()=>check(true);
+ try{
+  const previous=sessionStorage.getItem(key)||localStorage.getItem(key);
+  if(previous&&newer(current,previous))show(t("تم تحديث التطبيق","Application mise à jour","App updated")+" · "+current);
+  sessionStorage.setItem(key,current);localStorage.setItem(key,current);
+ }catch{}
+ document.addEventListener("visibilitychange",()=>check());
+ window.addEventListener("online",()=>{last=0;check()});
+ setInterval(()=>check(),10*60000);
+ setTimeout(()=>check(),15000);
+})();
 </script>
 </body></html>

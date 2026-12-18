@@ -7,13 +7,14 @@ const fixtures=require('./fixtures.cjs');
 const vm=require('node:vm');
 const html=fs.readFileSync(path.join(__dirname,'../emcia.html'),'utf8').replace(/<script src="\.\/(emcia-(?:translations|i18n)\.js)"><\/script>/g,
  (_,file)=>'<script>'+fs.readFileSync(path.join(__dirname,'..',file),'utf8')+'</script>');
+const release=html.match(/<meta name="emcia-release" content="([^"]+)"/)[1];
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 let op={id:'main',payload:fixtures(),revision:1},fin={id:'main',payload:{e:[{_index:1,discountTeacher:20,discountEmcia:0}]},revision:1};
 let role='director',writes=0,errors=[],alerts=[],failAtomic=false,reminders=[];
 for(const alias of ['index.html','EMCIA_Integrated_Release_Candidate.html','EMCIA_V5_15_16_Cloud_Test.html','EMCIA_V5_15_16_Supabase_Director_Test.html','EMCIA_Certification_Integration_Test.html','EMCIA_Certification_Issuance_Test.html']){
  const redirect=fs.readFileSync(path.join(__dirname,'..',alias),'utf8').match(/<script>([\s\S]*?)<\/script>/)[1];
  let target;vm.runInNewContext(redirect,{URL,location:{href:'https://emcia.invalid/'+alias+'?v=103&request=example#access_token=test&type=recovery',search:'?v=103&request=example',hash:'#access_token=test&type=recovery',replace(value){target=new URL(value)}}});
- assert.equal(target.pathname,'/emcia.html');assert.equal(target.searchParams.get('v'),'2026.11.17.2');assert.equal(target.searchParams.get('request'),'example');assert.equal(target.hash,'#access_token=test&type=recovery');
+ assert.equal(target.pathname,'/emcia.html');assert.equal(target.searchParams.get('v'),alias==='index.html'?release:'2026.11.17.2');assert.equal(target.searchParams.get('request'),'example');assert.equal(target.hash,'#access_token=test&type=recovery');
 }
 
 function createDOM(auth={}){
@@ -75,7 +76,7 @@ async function saved(w){for(let i=0;i<120&&!w.document.querySelector('#emcia-clo
  }
  let dom=createDOM(),w=await login(dom),d=w.document;
  try{
-  assert.equal(d.querySelector('#emcia-release').textContent,'2026.11.17.2');
+  assert.equal(d.querySelector('#emcia-release').textContent,release);
   w.eval("window.attDate='2026-11-14';window.attGid='';show('attendance')");
   const timed=()=>d.querySelectorAll('#attendance select[onchange^="emciaSaveTimedAttendance"]');
   assert.equal(timed().length,3);
