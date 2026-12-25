@@ -5,7 +5,7 @@
 <title>EMCIA Gestion</title>
 <script src="./emcia-translations.js"></script>
 <script src="./emcia-i18n.js"></script>
-<meta name="emcia-release" content="2026.12.25.1">
+<meta name="emcia-release" content="2026.12.25.2">
 <meta name="application-name" content="EMCIA Gestion">
 <meta name="apple-mobile-web-app-title" content="EMCIA Gestion">
 <meta name="theme-color" content="#102a43">
@@ -846,7 +846,7 @@ main .page:not(#workspace):not(#home) textarea:focus-visible{outline:2px solid #
 <summary id="emcia-sync-indicator" data-sync-state="pending" aria-label="حالة الاتصال والمزامنة"><span aria-hidden="true"></span></summary>
 <div id="emcia-cloud-detail" aria-hidden="true"></div>
 </details>
-<button type="button" data-emcia-untranslated id="emcia-release" dir="ltr">2026.12.25.1</button>
+<button type="button" data-emcia-untranslated id="emcia-release" dir="ltr">2026.12.25.2</button>
 <span id="emcia-cloud-status" class="emcia-visually-hidden" role="status" aria-live="polite"></span>
 </div>
 </header>
@@ -4170,7 +4170,7 @@ function teacherSessionRecord(sid,date){return db.tatt.find(x=>x.sid===sid&&x.da
 function teacherAbsenceById(id){return db.tatt.find(x=>x.id===id)||null}
 function makeupCandidatesForAbsence(r){let s=by(db.sch,r.sid);return s?db.sch.filter(x=>x.active!==false&&x.gid===s.gid&&!x.originId&&x.type==="makeup"):[]}
 function linkTeacherMakeup(absId){
- let r=teacherAbsenceById(absId);if(!r)return;if(ecPartner(by(db.sch,r.sid),r.date))return alert("سجل إنجاز التعويض من التقويم الدراسي");let c=makeupCandidatesForAbsence(r);
+ let r=teacherAbsenceById(absId);if(!r)return;if(ecLocked(r.sid,r.date)||ecPartner(by(db.sch,r.sid),r.date))return alert("سجل إنجاز التعويض من التقويم الدراسي");let c=makeupCandidatesForAbsence(r);
  if(!c.length){alert("لا توجد حصة تعويضية لهذا الفوج في استعمال الزمن. أضف أولاً حصة من نوع «تعويضية» ثم عد إلى هنا.");return}
  let menu=c.map((x,i)=>`${i+1}. ${x.sessionDate||x.day} ${x.start}–${x.end}`).join("\n"),n=+(prompt(`اختر رقم حصة التعويض:\n${menu}`,"1")||0);if(!n||!c[n-1])return;
  let ms=c[n-1],md=ms.sessionDate||(prompt("أدخل تاريخ تنفيذ حصة التعويض (YYYY-MM-DD):",r.date)||"").trim();
@@ -4198,19 +4198,23 @@ function teacherAttRefresh(){
   const schedule=by(db.sch,r.sid),group=by(db.g,schedule?.gid);
   const attended=status=>["present","late","leftEarly"].includes(status);
   const arrivals=new Set(db.at2.filter(x=>x.date===r.date&&x.ref==="m:"+r.sid&&attended(x.status)).map(x=>x.sid));
+  if(schedule?.extensions?.some(p=>p.date===r.date)){
+   const x=ecMinutes(schedule,r.date),remaining=x.ids().filter(id=>x.left(id)>0).length;
+   return {r,group,remaining,status:x.left()?'تعويض جزئي · '+x.left()+' min':remaining?'باقي للمتعلمين':'تم التعويض'};
+  }
   const compensated=db.at2.filter(x=>r.makeupDate&&x.date===r.makeupDate&&x.ref==="m:"+r.makeupScheduleId&&attended(x.status));
   const remaining=[...arrivals].filter(sid=>!compensated.some(x=>x.sid===sid)).length;
   const status=!r.makeupDate?(ecPartner(schedule,r.date)?"مبرمجة":"في انتظار التعويض"):compensated.length&&remaining===0?"تم التعويض":"مبرمجة";
   return {r,group,remaining,status};
  }).filter(x=>x.status!=="تم التعويض").sort((a,b)=>Number(!!a.r.makeupDate)-Number(!!b.r.makeupDate)||b.r.date.localeCompare(a.r.date));
- $("#teacherMakeupQueue").innerHTML=`<div class="card"><h3>غياب الأساتذة والتعويضات</h3>${queue.length?`<div class="tablewrap"><table><thead><tr><th>التاريخ</th><th>الأستاذ</th><th>الفوج</th><th>المتعلمون في انتظار التعويض</th><th>الحالة</th><th>الإجراء</th></tr></thead><tbody>${queue.map(({r,group,remaining,status})=>`<tr><td>${esc(r.date)}</td><td>${esc(objName(by(db.t,group?.tid))||"—")}</td><td>${esc(group?.linkCode||group?.n||"—")}</td><td>${remaining}</td><td>${status}${r.makeupDate?" — "+esc(r.makeupDate):""}</td><td>${r.makeupDate?`<button onclick="undoTeacherMakeup('${r.id}')">إلغاء التعويض</button>`:`<button onclick="linkTeacherMakeup('${r.id}')">ربط حصة تعويضية</button>`}</td></tr>`).join("")}</tbody></table></div>`:'<p class="muted">لا توجد حصص في انتظار التعويض.</p>'}</div>`;
+ $("#teacherMakeupQueue").innerHTML=`<div class="card"><h3>غياب الأساتذة والتعويضات</h3>${queue.length?`<div class="tablewrap"><table><thead><tr><th>التاريخ</th><th>الأستاذ</th><th>الفوج</th><th>المتعلمون في انتظار التعويض</th><th>الحالة</th><th>الإجراء</th></tr></thead><tbody>${queue.map(({r,group,remaining,status})=>`<tr><td>${esc(r.date)}</td><td>${esc(objName(by(db.t,group?.tid))||"—")}</td><td>${esc(group?.linkCode||group?.n||"—")}</td><td>${remaining}</td><td>${status}${r.makeupDate?" — "+esc(r.makeupDate):""}</td><td>${ecLocked(r.sid,r.date)?"راجع التقويم":r.makeupDate?`<button onclick="undoTeacherMakeup('${r.id}')">إلغاء التعويض</button>`:`<button onclick="linkTeacherMakeup('${r.id}')">ربط حصة تعويضية</button>`}</td></tr>`).join("")}</tbody></table></div>`:'<p class="muted">لا توجد حصص في انتظار التعويض.</p>'}</div>`;
  applyLang();
 
 }
 function setTeacherSession(sid,date,status){
  let s=by(db.sch,sid);if(!emciaOccurs(s,date))return;
  let r=teacherSessionRecord(sid,date),note="";
- if(r?.makeupDate||r?.makeupForAbsenceId||ecPartner(s,date)&&status==="present")return alert("راجع التعويض المرتبط بالحصة");
+ if(ecLocked(sid,date)||r?.makeupDate||r?.makeupForAbsenceId||ecPartner(s,date)&&status==="present")return alert("راجع التعويض المرتبط بالحصة");
  if(s.originId&&s.type==="makeup"){if(date>emciaLocalDay())return alert("لا يمكن تأكيد حصة مستقبلية");ecMarkTeacher(s,date,status);ecAudit(s,date,"الأستاذ",status);save();teacherAttRefresh();return}
  if(status==="absent")note=(prompt("ملاحظة حول غياب الأستاذ (اختياري):","")||"").trim();
  if(r)Object.assign(r,{status,note,updatedAt:new Date().toISOString()});
@@ -4222,6 +4226,8 @@ function teacherAbsences(tid,month=""){
  return db.tatt.filter(r=>sids.has(r.sid)&&r.status==="absent"&&(!month||r.date.slice(0,7)===month)).sort((a,b)=>b.date.localeCompare(a.date))
 }
 function teacherMakeupStatus(r){
+ const s=by(db.sch,r.sid);
+ if(s?.extensions?.some(p=>p.date===r.date))return ecMinutes(s,r.date).left()?"تعويض جزئي":"تم التعويض";
  if(r.makeupDate)return "تم التعويض";
  let month=r.date.slice(0,7);
  return nowMonth()>month?"غير معوضة":"في انتظار التعويض"
@@ -4447,6 +4453,7 @@ function emciaRecordsForSchedule(s,date){
  return emciaAttendanceRecords().filter(a=>a.date===date&&a.gid===s.gid&&(a.ref==="m:"+s.id||(!a.ref&&refs.length===1)));
 }
 function sessionAttendanceStatus(s,date){
+ if(s.extensions?.some(p=>p.date===date&&p.advance))return {label:"تعويض مسبق",done:true,cls:"muted",n:0,marked:0};
  const linked=ecPartner(s,date);
  if(linked&&teacherSessionRecord(s.id,date)?.status!=="absent")return {label:teacherSessionRecord(s.id,date)?.makeupDate?"تم التعويض":"تعويض مبرمج",done:true,cls:"muted",n:0,marked:0};
  let es=emciaScheduleLearners(s,date),rec=emciaRecordsForSchedule(s,date);
@@ -4668,7 +4675,7 @@ function ecPlan(s,d,target,start,end,rid,until,makeup,shift){
  if(shift(d,366)<until)throw Error("حدد فترة لا تتجاوز سنة");
  for(let from=d,to=target;from<=until;from=shift(from,7),to=shift(to,7)){
   const record=teacherSessionRecord(s.id,from);
-  if(!emciaOccurs(s,from)||db.tatt.some(a=>a.makeupScheduleId===s.id&&a.makeupDate===from)||ecPartner(s,from)||record?.makeupDate||record?.makeupForAbsenceId)
+  if(ecLocked(s.id,from)||!emciaOccurs(s,from)||db.tatt.some(a=>a.makeupScheduleId===s.id&&a.makeupDate===from)||ecPartner(s,from)||record?.makeupDate||record?.makeupForAbsenceId)
    throw Error("الحصة معدلة أو مرتبطة بتعويض · "+from);
   if(ecRecorded(s,from)&&(!makeup||record?.status!=="absent"))throw Error("للحصة سجل حضور · "+from);
   if(!makeup&&s.sessionDate&&s.type==="makeup"&&s.originDate===to&&overlap({start,end},by(db.sch,s.originId)))throw Error("تعارض مع الحصة الأصلية");
@@ -4723,15 +4730,17 @@ function ecMarkTeacher(s,d,status){
 }
 function ecActions(box,s,d,t,shift,refresh,drop){
  const partner=ecPartner(s,d),rec=teacherSessionRecord(s.id,d),now=emciaLocalDay();
+ const locked=ecLocked(s.id,d);
+ ecExtensionPanel(box,s,d,t,refresh);
  const planned=partner||rec?.makeupDate;
  const logs=(s.calendarLog||[]).filter(x=>x.date===d||s.sessionDate||x.action==="حصة مشتركة").slice().reverse();
  box.insertAdjacentHTML("beforeend",`
  ${s.originDate?'<p>'+t("الموعد الأصلي","Date initiale","Original date")+' · '+esc(s.originDate)+'</p>':''}
  ${planned?'<p>↺ '+t("التعويض","Rattrapage","Makeup")+' · '+esc(rec?.makeupDate||partner.sessionDate)+(rec?.makeupDate?' ✓':' ⏳')+'</p>':''}
  <div class="ec-tools">
- ${!planned&&d>=now?'<button data-edit>'+t('تعديل الموعد','Déplacer','Reschedule')+'</button>':''}
- ${!planned&&s.type!=='makeup'?'<button data-comp>↺ '+t('تعويض','Rattrapage','Makeup')+'</button>':''}
- ${d<=now&&(!planned||rec?.status==='absent')?'<button data-roll>'+t('تسجيل الحضور','Présences','Attendance')+'</button>':''}
+ ${!locked&&!planned&&d>=now?'<button data-edit>'+t('تعديل الموعد','Déplacer','Reschedule')+'</button>':''}
+ ${!locked&&!planned&&s.type!=='makeup'?'<button data-comp>↺ '+t('تعويض','Rattrapage','Makeup')+'</button>':''}
+ ${d<=now&&!s.extensions?.some(p=>p.date===d&&p.advance)&&(!planned||rec?.status==='absent')?'<button data-roll>'+t('تسجيل الحضور','Présences','Attendance')+'</button>':''}
  </div><div data-form></div>
  <details><summary>${t('سجل التعديلات','Historique','History')} (${logs.length})</summary>
  ${logs.map(x=>'<p>'+esc(x.by)+' · '+esc(new Date(x.at).toLocaleString(LANG,{timeZone:"Africa/Casablanca"}))+'<br>'+esc(x.action)+' · '+esc(x.details)+'</p>').join('')}</details>`);
@@ -4764,7 +4773,7 @@ function ecActions(box,s,d,t,shift,refresh,drop){
   const labels=[['','غير مسجل'],['present','حاضر'],['absent','غائب'],['late','متأخر'],['excused','غياب مبرر'],['leftEarly','غادر مبكراً']];
   const options=(v,teacher)=>labels.slice(0,teacher?3:6).map(([k,l])=>`<option value="${k}" ${v===k?'selected':''}>${esc(tr(l))}</option>`).join('');
   const old=learners.map(e=>rows.find(a=>a.sid===e.sid)?.status||"");
-  panel.innerHTML=`<label>${t("الأستاذ","Professeur","Teacher")}<select data-teacher-status ${planned||rec?.makeupForAbsenceId?'disabled':''}>${options(rec?.status==='madeup'?'present':rec?.status,true)}</select></label>
+  panel.innerHTML=`<label>${t("الأستاذ","Professeur","Teacher")}<select data-teacher-status ${locked||planned||rec?.makeupForAbsenceId?'disabled':''}>${options(rec?.status==='madeup'?'present':rec?.status,true)}</select></label>
   <button data-present>${t("الجميع حاضر","Tous présents","All present")}</button>
   ${learners.map((e,i)=>`<label>${esc(name(db.s,e.sid))}<select data-student>${options(old[i])}</select></label>`).join('')}
   <button data-save>${t("حفظ الحضور","Enregistrer","Save attendance")}</button>`;
@@ -4790,6 +4799,84 @@ function ecActions(box,s,d,t,shift,refresh,drop){
  };
 }
 
+function ecMinutes(s,d){
+ const time=(v='00:00')=>Number(v.slice(0,2))*60+Number(v.slice(3,5));
+ const rec=teacherSessionRecord(s.id,d),parts=(s.extensions||[]).filter(p=>p.date===d);
+ const total=parts[0]?.duration||Math.max(0,time(s.end)-time(s.start));
+ const used=parts.reduce((a,p)=>a+p.minutes,0);
+ const left=id=>Math.max(0,total-parts.reduce((a,p)=>a+(!id||p.students.includes(id)?p.minutes:0),0));
+ const arrived=(slot,date)=>emciaRecordsForSchedule(slot,date).filter(a=>['present','late','leftEarly'].includes(a.status)).map(a=>a.sid);
+ const ids=()=>rec?.status==='absent'&&!parts[0]?.advance?[...new Set(arrived(s,d))]:emciaScheduleLearners(s,d).map(e=>e.sid);
+ return {total,used,parts,left,ids,arrived};
+}
+function ecExtend(origin,date,host,day,minutes,students){
+ const a=teacherSessionRecord(origin.id,date),b=teacherSessionRecord(host.id,day);
+ const x=ecMinutes(origin,date),now=emciaLocalDay();
+ if(!emciaValidDate(date)||!emciaValidDate(day)||day>now||!emciaOccurs(origin,date)||!emciaOccurs(host,day)||origin.gid!==host.gid||
+ [origin,host].some(s=>s.type==='makeup')||ecPartner(origin,date)||ecPartner(host,day)||a?.makeupDate||b?.status!=='present'||
+ !(a?.status==='absent'||(!a&&(date>now||x.parts[0]?.advance)))||!sessionAttendanceStatus(host,day).done||ecLocked(host.id,day)||db.sch.some(o=>o.extensions?.some(p=>p.host===origin.id&&p.day===date)))
+ throw Error('راجع تاريخ الحصتين وحضور الأستاذ والمتعلمين');
+ if(!Number.isInteger(minutes)||minutes<1||minutes>x.left()||x.parts.some(p=>p.host===host.id&&p.day===day))throw Error('مدة زائدة أو تمديد مسجل مسبقاً');
+ const allowed=x.ids(),present=x.arrived(host,day);
+ if(!students.length||students.some(id=>!allowed.includes(id)||!present.includes(id)))throw Error('راجع المستفيدين الحاضرين');
+ (origin.extensions??=[]).push({id:uid(),date,host:host.id,day,minutes,students:[...new Set(students)],duration:x.total,advance:!a,at:new Date().toISOString()});
+ ecAudit(origin,date,'تمديد',day+' +'+minutes+' min');
+ ecAudit(host,day,'تمديد',date+' +'+minutes+' min');
+ save();
+}
+function ecExtensionPanel(box,s,d,t,refresh){
+ const rec=teacherSessionRecord(s.id,d),x=ecMinutes(s,d),now=emciaLocalDay();
+ const history=db.sch.flatMap(o=>(o.extensions||[]).filter(p=>o===s&&p.date===d||p.host===s.id&&p.day===d).map(p=>({o,p})));
+ const can=s.type!=='makeup'&&d<=now&&rec?.status==='present'&&!ecPartner(s,d)&&sessionAttendanceStatus(s,d).done&&!ecLocked(s.id,d);
+ const title=t('إضافة مدة تعويضية','Ajouter une prolongation','Add makeup minutes');
+ const remaining=t('المتبقي بالدقائق','Minutes restantes','Minutes left');
+ if(!can&&!history.length){
+  if(rec?.status==='absent'&&!rec.makeupDate&&!ecPartner(s,d))box.insertAdjacentHTML('beforeend','<p>⏳ '+x.total+' min · '+t('للتعويض بالدقائق افتح الحصة الرسمية الممددة بعد حفظ حضورها.','Après les présences, ouvrez la séance prolongée.','After attendance, open the extended session.')+'</p>');
+  return;
+ }
+ const panel=box.ownerDocument.createElement('div');box.append(panel);
+ panel.innerHTML=history.map(({o,p},i)=>'<p>↺ '+esc(p.date)+' ← '+esc(p.day)+' · +'+p.minutes+' min<br>'+p.students.map(id=>esc(name(db.s,id))).join('، ')+' <button data-undo-ext="'+i+'">'+t('تراجع','Annuler','Undo')+'</button></p>').join('')+
+ (x.used?'<b>'+remaining+' · '+x.left()+'</b>'+x.ids().map(id=>'<div>'+esc(name(db.s,id))+' · '+x.left(id)+'</div>').join(''):'');
+ panel.querySelectorAll('[data-undo-ext]').forEach(btn=>btn.onclick=()=>{
+  const {o,p}=history[+btn.dataset.undoExt];
+  if(!confirm(t('إلغاء هذا التمديد؟','Annuler cette prolongation ?','Undo this extension?')))return;
+  o.extensions=o.extensions.filter(v=>v!==p);ecAudit(o,p.date,'إلغاء تمديد',p.day+' '+p.minutes);const host=by(db.sch,p.host);if(host)ecAudit(host,p.day,'إلغاء تمديد',p.date+' '+p.minutes);
+  save();refresh(d);
+ });
+ if(!can)return;
+ panel.insertAdjacentHTML('beforeend','<details><summary>＋ '+title+'</summary><label>'+t('تاريخ الحصة الأصلية للتعويض المسبق','Date initiale pour anticipation','Original date for advance makeup')+'<input type="date" data-future></label><select data-source></select><div data-people></div><input type="number" aria-label="minutes" min="1" step="1" value="30"><button data-credit>'+title+'</button></details>');
+ const q=k=>panel.querySelector(k),sel=q('[data-source]'),future=q('[data-future]'),input=q('[type=number]');
+ let choices=[],ids=[];
+ function render(){
+  const item=choices[sel.value];q('[data-credit]').disabled=!item;
+  if(!item){q('[data-people]').textContent=t('لا توجد حصة مؤهلة','Aucune séance disponible','No eligible session');return}
+  const y=ecMinutes(item.o,item.date),present=y.arrived(s,d);
+  ids=y.ids().filter(id=>present.includes(id));
+  input.max=y.left();input.value=Math.min(30,y.left());
+  q('[data-people]').innerHTML='<p>'+remaining+' · '+y.left()+'</p>'+ids.map((id,i)=>'<label><input type="checkbox" style="width:auto" checked value="'+i+'"> '+esc(name(db.s,id))+'</label>').join('');
+  if(!ids.length)q('[data-people]').textContent=t('راجع حضور المستفيدين في الحصتين','Vérifier les présences','Check attendance for both sessions');
+ }
+ function populate(){
+  choices=[];
+  for(const o of db.sch.filter(o=>o.active!==false&&o.gid===s.gid&&o.type!=='makeup')){
+   const dates=future.value?[future.value]:[...new Set([...db.tatt.filter(a=>a.sid===o.id&&a.status==='absent').map(a=>a.date),...(o.extensions||[]).map(p=>p.date)])];
+   for(const date of dates){
+    const y=ecMinutes(o,date),r=teacherSessionRecord(o.id,date);
+    if(emciaOccurs(o,date)&&!r?.makeupDate&&!ecPartner(o,date)&&y.left()&&(r?.status==='absent'||!r&&(date>now||y.parts[0]?.advance))&&!y.parts.some(p=>p.host===s.id&&p.day===d))choices.push({o,date});
+   }
+  }
+  choices.sort((a,b)=>b.date.localeCompare(a.date));
+  sel.innerHTML=choices.map(({o,date},i)=>'<option value="'+i+'">'+esc(date+' · '+o.start+'–'+o.end)+'</option>').join('');render();
+ }
+ future.onchange=populate;sel.onchange=render;populate();
+ q('[data-credit]').onclick=()=>{
+  const {o,date}=choices[sel.value];
+  try{ecExtend(o,date,s,d,input.valueAsNumber,[...panel.querySelectorAll('input:checked')].map(c=>ids[c.value]));refresh(d)}catch(err){alert(err.message)}
+ };
+}
+function ecLocked(id,d){
+ return db.sch.some(o=>o.extensions?.some(p=>o.id===id&&(!d||p.date===d)||p.host===id&&(!d||p.day===d)));
+}
 function emciaAgenda(root){
  const t=(ar,fr,en)=>LANG==="fr"?fr:LANG==="en"?en:ar;
  const today=emciaLocalDay(), iso=d=>d.toISOString().slice(0,10), date=s=>new Date(s+"T12:00:00Z");
@@ -4811,24 +4898,40 @@ function emciaAgenda(root){
  }
  const ids=[...teachers.keys()];
  const labels={day:t("يوم","Jour","Day"),week:t("أسبوع","Semaine","Week"),month:t("شهر","Mois","Month")};
- let drop=null,drag=null;
+ let drop=null,drag=null,filter="all";
+ const tags={all:t("الكل","Tout","All"),future:t("🔵 مبرمجة","🔵 Prévue","🔵 Scheduled"),missing:t("🟠 بدون حضور مسجل","🟠 À saisir","🟠 Unmarked"),partial:t("🟡 معلومات ناقصة","🟡 Incomplète","🟡 Incomplete"),done:t("✅ مكتملة","✅ Terminée","✅ Complete"),owed:t("🔴 تنتظر التعويض","🔴 À rattraper","🔴 Makeup due"),part:t("🟣 تعويض جزئي","🟣 Partiel","🟣 Partial makeup"),paid:t("☑️ تم التعويض","☑️ Rattrapée","☑️ Made up"),cancel:t("⚫ ملغاة","⚫ Annulée","⚫ Cancelled")};
  function draw(){
   const first=focus.slice(0,7)+"-01", start=mode==="day"?focus:monday(mode==="month"?first:focus);
   const len=mode==="month"?42:mode==="week"?7:1;
   const days=Array.from({length:len},(_,i)=>shift(start,i));
-  const events=[];
+  const counts=Object.fromEntries(Object.keys(tags).map(k=>[k,0])),events=[];
+  let minutes=0;
+  const clock=new Intl.DateTimeFormat('en-GB',{timeZone:'Africa/Casablanca',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date());
   const columns=days.map(d=>{
    const list=lessons.filter(s=>!hidden.has(groups.get(s.gid).tid)&&emciaOccurs(s,d));
    return `<section data-drop="${d}" class="${d===today?'current':''} ${mode==='month'&&!d.startsWith(first.slice(0,7))?'outside':''}"><button data-day="${d}">${fmt(d,{weekday:"short",day:"numeric",month:"short"})}</button>${list.map(s=>{
     const g=groups.get(s.gid),teacher=teachers.get(g.tid),absent=teacherSessionRecord(s.id,d)?.status==="absent";
-    const record=teacherSessionRecord(s.id,d),restored=record?.makeupDate||record?.status==="madeup";
-    const state=sessionAttendanceStatus(s,d),faded=!restored&&state.n>0&&state.done;
+    const record=teacherSessionRecord(s.id,d),x=ecMinutes(s,d),state=sessionAttendanceStatus(s,d);
+    const restored=record?.makeupDate||record?.status==="madeup"||x.used&&!x.left();
+    const pending=absent||ecPartner(s,d)||x.used;
+    const ended=d<today||d===today&&clock>=s.end;
+    const incomplete=!!(state.marked||record)&&(!state.done||!state.n||!record);
+    const key=restored?'paid':x.used?'part':pending?'owed':record?.status==='cancelled'?'cancel':incomplete?'partial':state.done&&state.n?'done':ended?'missing':'future';
+    const flags=[key];
+    if(pending&&!restored)minutes+=x.left();
+    if(ended&&(absent||record?.status==="madeup")&&(!state.done||!state.n))flags.push(state.marked?'partial':'missing');
+    if(x.used&&!x.left()&&x.ids().some(id=>x.left(id))&&!flags.includes('partial'))flags.push('partial');
+    counts.all++;flags.forEach(k=>counts[k]++);
+    if(filter!=="all"&&!flags.includes(filter))return "";
+    const faded=key==='done',extra=db.sch.flatMap(o=>o.extensions||[]).filter(p=>p.day===d&&p.host===s.id).reduce((n,p)=>n+p.minutes,0);
+    const badge=flags.map(k=>tags[k]).join(' · ')+(pending&&!restored?' · '+x.left()+' min':'')+(extra?' · +'+extra+' min':'');
     const i=events.push({s,d,g,teacher,absent})-1;
-    return `<button draggable="${d>=today&&!ecPartner(s,d)}" data-event="${i}" style="--teacher:${absent&&!restored?'#626975':teacher.c};${faded?'opacity:.65':''}" title="${esc(g.n+' · '+teacher.n+' · '+s.start+'–'+s.end)}"><bdi dir="ltr">${s.start}–${s.end}</bdi><br>${s.sharedClassId&&sharedPeers(s,d).length>1?'⇄ ':''}${restored?'✓ ':absent?'✕ ':faded?'✓ ':''}${s.type==='makeup'?'↺ ':ecPartner(s,d)?'↪ ':''}<bdi>${esc(g.linkCode||g.n)}</bdi>${mode==='day'?'<br>'+esc(teacher.n)+' · '+esc(by(db.rooms,s.rid)?.n):''}</button>`;
+    return `<button draggable="${d>=today&&!ecPartner(s,d)}" data-event="${i}" data-state="${key}" style="--teacher:${key==="cancel"||absent&&!restored?'#626975':teacher.c};${faded?'opacity:.65':''}" title="${esc(g.n+' · '+teacher.n+' · '+s.start+'–'+s.end)}"><bdi dir="ltr">${s.start}–${s.end}</bdi><br>${s.sharedClassId&&sharedPeers(s,d).length>1?'⇄ ':''}${s.type==='makeup'?'↺ ':ecPartner(s,d)?'↪ ':''}<bdi>${esc(g.linkCode||g.n)}</bdi><br><small>${badge}</small>${mode==='day'?'<br>'+esc(teacher.n)+' · '+esc(by(db.rooms,s.rid)?.n):''}</button>`;
    }).join('')||'—'}</section>`;
   }).join('');
   root.innerHTML=`<div class="ec-tools"><button data-step="-1">${t("السابق","Précédent","Previous")}</button><button data-today>${t("اليوم","Aujourd’hui","Today")}</button><button data-step="1">${t("التالي","Suivant","Next")}</button><input aria-label="${t("التاريخ","Date","Date")}" type="date" value="${focus}">${Object.entries(labels).map(([k,v])=>`<button data-mode="${k}" aria-pressed="${mode===k}">${v}</button>`).join('')}</div>
   <p class="muted">${t("عرض تجريبي حسب استعمال الزمن الحالي. المواعيد السابقة قد تختلف عن الحصص المنجزة.","Aperçu selon l’horaire actuel. Les séances passées peuvent différer.","Preview based on the current timetable. Past sessions may differ.")} · ↺ ${t("تعويض","Rattrapage","Makeup")} · ✕ ${t("غياب الأستاذ","Professeur absent","Teacher absent")}</p>
+  <div class="ec-tools">${Object.entries(tags).map(([k,label])=>`<button data-filter="${k}" aria-pressed="${filter===k}">${label} · ${counts[k]}</button>`).join('')}<strong>⏳ ${Math.floor(minutes/60)} h ${minutes%60} min</strong></div>
   <div class="ec-body"><aside><button data-all>${t("الجميع","Tous","All")}</button>${ids.map((id,i)=>`<label><input type="checkbox" data-teacher="${i}" style="accent-color:${teachers.get(id).c}" ${hidden.has(id)?'':'checked'}>${esc(teachers.get(id).n)}<button data-only="${i}">${t("فقط","Seul","Only")}</button></label>`).join('')}</aside>
   <div class="ec-days ${mode}">${columns}</div></div><dialog></dialog>`;
   root.ondragstart=e=>{
@@ -4853,7 +4956,7 @@ function emciaAgenda(root){
     }
     box.querySelector('[data-close]').onclick=()=>box.close();
     box.querySelector('[data-open]').onclick=()=>{box.close();emciaOpenAttendanceSession(d,"m:"+s.id,s.gid)};
-    if(ecPartner(s,d)&&!absent)box.querySelector("[data-open]").hidden=true;
+    if((ecPartner(s,d)||s.extensions?.some(p=>p.date===d&&p.advance))&&!absent)box.querySelector("[data-open]").hidden=true;
     ecActions(box,s,d,t,shift,next=>{
      box.close();focus=next;
      lessons.splice(0,lessons.length,...db.sch.filter(x=>x.active!==false&&groups.has(x.gid)).sort((a,b)=>a.start.localeCompare(b.start)));
@@ -4861,7 +4964,7 @@ function emciaAgenda(root){
     },drop);
     box.showModal();return;
    }
-   if(a.step){
+   if(a.filter)filter=a.filter;else if(a.step){
     if(mode==="month"){const d=date(first);d.setUTCMonth(d.getUTCMonth()+Number(a.step));focus=iso(d)}
     else focus=shift(focus,a.step*len);
    }else if(a.day){focus=a.day;mode="day"}
@@ -4967,7 +5070,7 @@ function addSchedule(){
 function editSchedule(id){
  let o=by(db.sch,id);if(!o)return;
  if(o.sharedClassId&&sharedPeers(o).length>1)return alert(sharedText("استعمل التقويم لتعديل موعد هذا الفوج وحده","Déplacez ce groupe dans le calendrier","Move this group in the calendar"));
- if(o.originId||o.skippedDates?.length||db.sch.some(x=>x.originId===id))return alert("عدّل الموعد من التقويم الدراسي");
+ if(ecLocked(id)||o.originId||o.skippedDates?.length||db.sch.some(x=>x.originId===id))return alert("عدّل الموعد من التقويم الدراسي");
  let day=o.sessionDate?o.day:prompt("اليوم",o.day);if(day===null)return;
  let start=prompt("وقت البداية HH:MM",o.start);if(start===null)return;
  let end=prompt("وقت النهاية HH:MM",o.end);if(end===null)return;
@@ -4996,7 +5099,7 @@ function editSchedule(id){
  if(learners>Number(room.cap)&&!confirm("عدد المسجلين ("+learners+") يتجاوز سعة القاعة ("+room.cap+"). هل تريد حفظ التعديل رغم ذلك؟"))return;
  Object.assign(o,c);save();schedule()
 }
-function removeSchedule(id){if(!confirm("حذف هذه الحصة من استعمال الزمن؟"))return;const row=by(db.sch,id);if(row?.originId||row?.skippedDates?.length||db.sch.some(x=>x.originId===id))return alert("هذه الحصة مرتبطة بمواعيد محفوظة");if(row){row.active=false;row.archivedAt=new Date().toISOString()}save();schedule()}
+function removeSchedule(id){if(!confirm("حذف هذه الحصة من استعمال الزمن؟"))return;const row=by(db.sch,id);if(ecLocked(id)||row?.originId||row?.skippedDates?.length||db.sch.some(x=>x.originId===id))return alert("هذه الحصة مرتبطة بمواعيد محفوظة");if(row){row.active=false;row.archivedAt=new Date().toISOString()}save();schedule()}
 function addRoom(){let n=$("#roomN").value.trim(),cap=+$("#roomC").value;if(!n||cap<1)return alert("أدخل اسم القاعة وسعتها");db.rooms.push({id:uid(),n,cap,active:true});save();schedule()}
 
 function attKey(date,gid,sid){return date+"|"+gid+"|"+sid}
@@ -5030,7 +5133,7 @@ function emciaSetAttendanceTeacher(date,scheduleId,absent){
  const schedule=by(db.sch,scheduleId);
  if(!emciaValidDate(date)||!emciaOccurs(schedule,date))return;
  const record=teacherSessionRecord(scheduleId,date);
- if(record?.makeupDate||record?.makeupForAbsenceId)return;
+ if(ecLocked(scheduleId,date)||record?.makeupDate||record?.makeupForAbsenceId)return;
  const status=absent?"absent":"present";
  if(ecPartner(schedule,date)&&!absent)return alert("هناك تعويض مبرمج لهذه الحصة");
  if(schedule.originId&&schedule.type==="makeup"){if(date>emciaLocalDay())return alert("لا يمكن تأكيد حصة مستقبلية");ecMarkTeacher(schedule,date,status);ecAudit(schedule,date,"الأستاذ",status);save();attendance();return}
@@ -5049,20 +5152,24 @@ function emciaTimedAttendancePanel(date,gid){
  const room=x.rid?by(db.rooms,x.rid):null;
  const teacherRecord=x.mode==="monthly"?teacherSessionRecord(x.id.slice(2),date):null;
  const linked=x.mode==="monthly"&&ecPartner(by(db.sch,x.id.slice(2)),date);
+ if(x.mode==="monthly"&&by(db.sch,x.id.slice(2))?.extensions?.some(p=>p.date===date&&p.advance))return '<p>'+esc(g?.n)+' · تعويض مسبق · المتبقي '+ecMinutes(by(db.sch,x.id.slice(2)),date).left()+' min</p>';
  if(linked&&teacherRecord?.status!=="absent")return '<p>'+esc(g?.n)+' · '+(teacherRecord?.makeupDate?'تم التعويض':'تعويض مبرمج')+' · '+esc(linked.sessionDate)+'</p>';
- const teacherControl=x.mode==="monthly"?'<label class="attendance-teacher-control">حالة الأستاذ <select '+(teacherRecord?.makeupDate||teacherRecord?.makeupForAbsenceId?'disabled':'')+' onchange="if(this.value)emciaSetAttendanceTeacher('+esc(JSON.stringify(date))+','+esc(JSON.stringify(x.id.slice(2)))+',this.value===&quot;absent&quot;)"><option value="">غير مسجل</option><option value="present" '+(["present","madeup"].includes(teacherRecord?.status)?"selected":"")+'>حاضر</option><option value="absent" '+(teacherRecord?.status==="absent"?"selected":"")+'>غائب</option></select></label>':"";
+ const teacherControl=x.mode==="monthly"?'<label class="attendance-teacher-control">حالة الأستاذ <select '+(ecLocked(x.id.slice(2),date)||teacherRecord?.makeupDate||teacherRecord?.makeupForAbsenceId?'disabled':'')+' onchange="if(this.value)emciaSetAttendanceTeacher('+esc(JSON.stringify(date))+','+esc(JSON.stringify(x.id.slice(2)))+',this.value===&quot;absent&quot;)"><option value="">غير مسجل</option><option value="present" '+(["present","madeup"].includes(teacherRecord?.status)?"selected":"")+'>حاضر</option><option value="absent" '+(teacherRecord?.status==="absent"?"selected":"")+'>غائب</option></select></label>':"";
 
  const lessonLabel=/^(makeup|replacement|compensation|تعويضية)$/i.test(x.lessonType)?'تعويضية':/^(extra|additional|إضافية)$/i.test(x.lessonType)?'إضافية':x.mode==='session'?'بالحصة':'عادية';
  return '<details class="emcia-att-session" data-session-ref="'+esc(x.id)+'" data-att-disclosure="'+esc('lesson:'+date+':'+x.id)+'"><summary>'+esc(g?.n||"فوج")+' — <bdi dir="ltr">'+esc(x.start)+'–'+esc(x.end||"—")+'</bdi>'+(room?' · '+esc(room.n):'')+(x.mode==='session'?' · '+esc(name(db.s,x.sid)):'')+' <span class="emcia-lesson-type">'+esc(lessonLabel)+'</span> ('+(x.mode==="monthly"?"شهري":"بالحصة")+')<span class="attendance-session-count" aria-label="'+('عدد المتعلمين')+'">'+en.length+'</span></summary>'+teacherControl+'<div style="overflow-x:auto"><table><colgroup><col class="attendance-learner-column"><col></colgroup><thead><tr><th>المتعلم</th><th>الحالة</th></tr></thead><tbody>'+en.map(e=>{
  const rec=db.at2.find(z=>z.date===date&&z.ref===x.id&&z.sid===e.sid);
  const arrived=["present","late","leftEarly"].includes(rec?.status);
  const makeupAttendance=teacherRecord?.makeupDate&&db.at2.find(z=>z.date===teacherRecord.makeupDate&&z.ref==="m:"+teacherRecord.makeupScheduleId&&z.sid===e.sid);
- const needsMakeup=teacherRecord?.status==="absent"&&arrived&&!["present","late","leftEarly"].includes(makeupAttendance?.status);
+ const needsMakeup=teacherRecord?.status==="absent"&&arrived&&ecMinutes(by(db.sch,teacherRecord.sid),date).left(e.sid)>0&&!["present","late","leftEarly"].includes(makeupAttendance?.status);
  return '<tr><td>'+esc(name(db.s,e.sid))+(needsMakeup?'<br><small class="warn">يحتاج إلى حصة تعويضية</small>':'')+'</td><td><select onchange="emciaSaveTimedAttendance('+esc(JSON.stringify(date))+','+esc(JSON.stringify(x.id))+','+esc(JSON.stringify(x.gid))+','+esc(JSON.stringify(e.sid))+',this.value)"><option value="">غير مسجل</option>'+[["present","حاضر"],["absent","غائب"],["late","متأخر"],["excused","غياب بعذر"],["leftEarly","غادر مبكراً"]].map(v=>'<option value="'+v[0]+'" '+(rec?.status===v[0]?"selected":"")+'>'+v[1]+'</option>').join("")+'</select></td></tr>';
  }).join("")+'</tbody></table></div></details>';
  }).join(""))+'</div>';
 }
 function emciaSaveTimedAttendance(date,ref,gid,sid,status,batch=false){
+ if(!['present','late','leftEarly'].includes(status)&&db.sch.some(o=>o.extensions?.some(p=>p.students.includes(sid)&&((p.host===ref.slice(2)&&p.day===date)||(o.id===ref.slice(2)&&p.date===date&&!p.advance))))){
+  alert("تراجع عن التمديد المرتبط بالمتعلم قبل تعديل حضوره");if(!batch)attendance();return;
+ }
  const i=db.at2.findIndex(x=>x.date===date&&x.ref===ref&&x.sid===sid);
  if(!status){if(i>=0)db.at2.splice(i,1)}
  else if(i>=0)db.at2[i].status=status;
