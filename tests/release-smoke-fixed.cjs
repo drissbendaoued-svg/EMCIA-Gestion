@@ -235,10 +235,17 @@ assert.ok(w.eval("scheduleConflict({...db.sch[0],start:'15:00',end:'16:00'},'m1'
   w.eval("window.pg='g1';window.emciaPaymentMode='monthly';payments()");d.querySelector('#ps').value='s1';d.querySelector('#pty').value='settlement';w.toggleCompositePayment();
   assert.equal(d.querySelector('#pSettlement').hidden,false);assert.equal(d.querySelector('#settleFrom').value,'2026-11-10');
   assert.equal(d.querySelector('#settleCount').value,'6');assert.equal(d.querySelector('#settleUnit').value,'25');
-  w.emciaUseSettlementAmount();assert.equal(d.querySelector('#pa').value,'150.00');
+  assert.equal(d.querySelector('#pDue').value,'2026-11-10');
+  assert.equal(w.emciaScheduledCount('g1','2026-10-29','2026-10-31'),0);
+  d.querySelector('#settleMethod').value='fixed';d.querySelector('#settleUnit').value='37.5';d.querySelector('#settleCount').value='1';
+  assert.equal(w.emciaSettlementDraft().split.due,38);
+  d.querySelector('#settleMethod').value='ratio';d.querySelector('#settleCount').value='6';
+  w.emciaUseSettlementAmount();assert.equal(d.querySelector('#pa').value,'150');
   d.querySelector('#pa').value='50';d.querySelector('#preceipt').value='period-1';w.addPayment();
   assert.equal(w.eval("db.p[0].type"),'settlement');assert.equal(w.eval("dueForEnrollmentMonth(db.e[0],'2026-11')"),150);assert.equal(w.eval("dueForEnrollmentMonth(db.e[0],'2026-12')"),200);
   assert.equal(w.eval('db.p[0].d'),25);assert.equal(w.eval('db.p[0].e'),25);assert.equal(w.eval('db.p[0].a'),50);
+  assert.equal(w.eval("emciaMonthlyDate(db.e[0],'2026-12')"),'2026-12-01');
+  assert.equal(w.eval("db.e[0].start"),'2026-11-10');
   // Saving revised terms alone never records cash. Existing payments leave only the real balance.
   d.querySelector('#ps').value='s1';d.querySelector('#pty').value='settlement';w.toggleCompositePayment();d.querySelector('#settleCount').value='4';w.emciaSaveBillingAgreement();
   assert.equal(w.eval('db.p.length'),1);assert.equal(w.eval("dueForEnrollmentMonth(db.e[0],'2026-11')"),100);assert.equal(w.eval("dueForEnrollmentMonth(db.e[0],'2026-12')"),200);

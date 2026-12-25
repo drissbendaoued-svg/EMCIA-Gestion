@@ -1,5 +1,14 @@
 // Arabic source text followed by French and English interface translations.
 window.EMCIA_TRANSLATIONS = [
+  ["الاستحقاق الشهري","Échéance mensuelle","Monthly due date"],
+  ["أو تسجيل الحصص","ou inscription à la séance","or session registration"],
+  ["تاريخ اليوم / القبض","Date d’encaissement","Collection date"],
+  ["طريقة حساب الحصة","Calcul du tarif par séance","Session pricing"],
+  ["واجب الشهر ÷ عدد الحصص","Mensualité ÷ nombre de séances","Monthly fee ÷ session count"],
+  ["ثمن ثابت للحصة","Tarif fixe par séance","Fixed session rate"],
+  ["عدد حصص الشهر","Séances du mois","Monthly session count"],
+  ["واجب الشهر","Mensualité","Monthly fee"],
+  ["تُحتسب الأيام 1 إلى 28 فقط. يُقرّب مجموع التسوية بعد التخفيض لأقرب درهم. يبدأ الاستحقاق يوم 1 من الشهر الموالي.","Seuls les jours 1 à 28 comptent. Le total après remise est arrondi au dirham près. Échéance le 1er à partir du mois suivant.","Only days 1–28 count. The discounted total is rounded to the nearest dirham. Payment is due on the first starting next month."],
   ["ملخص التوقفات", "Synthèse des arrêts", "Withdrawal summary"],
   ["إجمالي المتعلمين غير النشطين", "Total des apprenants inactifs", "Total inactive learners"],
   ["التوقفات المسجلة هذا الشهر", "Arrêts enregistrés ce mois", "Withdrawals recorded this month"],
