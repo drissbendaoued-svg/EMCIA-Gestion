@@ -5,7 +5,7 @@
 <title>EMCIA Gestion</title>
 <script src="./emcia-translations.js"></script>
 <script src="./emcia-i18n.js"></script>
-<meta name="emcia-release" content="2026.12.23.1">
+<meta name="emcia-release" content="2026.12.25.1">
 <meta name="application-name" content="EMCIA Gestion">
 <meta name="apple-mobile-web-app-title" content="EMCIA Gestion">
 <meta name="theme-color" content="#102a43">
@@ -846,7 +846,7 @@ main .page:not(#workspace):not(#home) textarea:focus-visible{outline:2px solid #
 <summary id="emcia-sync-indicator" data-sync-state="pending" aria-label="حالة الاتصال والمزامنة"><span aria-hidden="true"></span></summary>
 <div id="emcia-cloud-detail" aria-hidden="true"></div>
 </details>
-<button type="button" data-emcia-untranslated id="emcia-release" dir="ltr">2026.12.23.1</button>
+<button type="button" data-emcia-untranslated id="emcia-release" dir="ltr">2026.12.25.1</button>
 <span id="emcia-cloud-status" class="emcia-visually-hidden" role="status" aria-live="polite"></span>
 </div>
 </header>
@@ -1136,7 +1136,7 @@ function emciaReceiptDates(p,kind,allocations){
   const start=e?.start;
   if(!emciaValidDate(start)||start.slice(0,7)>m){registrations.add("—");due.push("—");continue}
   registrations.add(start);
-  if(monthly)due.push(m+"-"+(start.slice(8)<emciaMonthEnd(m).slice(8)?start.slice(8):emciaMonthEnd(m).slice(8)));
+  if(monthly)due.push(emciaMonthlyDate(e,m));
  }
  return {registration:[...registrations].join(" / ")||"—",due:due.join(" / ")||"—"};
 }
@@ -2070,25 +2070,43 @@ function emciaOccurs(s,date){
  return s.type!=="makeup"&&(!s.startDate||s.startDate<=date)&&s.day===dayAr(date);
 }
 function emciaScheduledCount(gid,from,to){
- let count=0;for(let d=from;d&&d<=to;){count+=db.sch.filter(x=>x.active!==false&&x.gid===gid&&!(x.type==="makeup"&&x.originId)&&emciaOccurs(x,d)).length;const dt=new Date(d+'T12:00:00Z');dt.setUTCDate(dt.getUTCDate()+1);d=dt.toISOString().slice(0,10)}return count;
+ let count=0;for(let d=from;d&&d<=to;){if(d.slice(8)<="28")count+=db.sch.filter(x=>x.active!==false&&x.gid===gid&&!(x.type==="makeup"&&x.originId)&&emciaOccurs(x,d)).length;const dt=new Date(d+'T12:00:00Z');dt.setUTCDate(dt.getUTCDate()+1);d=dt.toISOString().slice(0,10)}return count;
+}
+function emciaMonthlyDate(e,m){
+ if(!e?.start||!m||m<e.start.slice(0,7))return "—";
+ const reset=e.monthlySettlements?.some(a=>a.month<m&&a.month>=e.start.slice(0,7))||
+ (db.adj||[]).some(a=>a.sid===e.sid&&a.gid===e.gid&&a.month<m&&a.month>=e.start.slice(0,7)&&emciaApprovedMonthlyDue(e,a.month)!==null);
+ return m+"-"+(reset?"01":String(Math.min(+e.start.slice(8),+emciaMonthEnd(m).slice(8))).padStart(2,"0"));
+}
+function emciaShowDue(){
+ const out=$("#pDue");if(!out)return;
+ const months=$("#pty")?.value==="composite"?compositeAllocations().map(a=>a.month):[$("#pam").value];
+ out.value=months.filter(Boolean).map(m=>emciaMonthlyDate(enrollmentFor($("#ps").value,window.pg,m),m)).join(" / ")||"—";
 }
 function emciaSettlementPanel(){
+ emciaShowDue();
  const host=$('#pSettlement');if(!host)return;
  host.hidden=$('#pty')?.value!=='settlement';if(host.hidden)return;
  const m=$('#pam').value,e=enrollmentFor($('#ps').value,window.pg,m),g=by(db.g,window.pg);
  if(!e||!m){host.innerHTML='<p>اختر المتعلم وشهر الاستحقاق أولاً.</p>';return}
  const old=e.monthlySettlements?.find(x=>x.month===m),from=old?.from||[m+'-01',e.start||''].sort().at(-1),to=old?.to||(e.end&&e.end<emciaMonthEnd(m)?e.end:emciaMonthEnd(m));
  const total=emciaScheduledCount(e.gid,m+'-01',emciaMonthEnd(m)),count=old?.count??emciaScheduledCount(e.gid,from,to),regular=emciaMonthlyTerms(g,{...e,monthlySettlements:[]},m).regular;
- host.innerHTML=`<h4>تسوية الشهر حسب الحصص</h4><div class="row"><div><label>من</label><input id="settleFrom" type="date" value="${esc(from)}" onchange="emciaSettlementDates()"></div><div><label>إلى (مشمول)</label><input id="settleTo" type="date" value="${esc(to)}" onchange="emciaSettlementDates()"></div><div><label>حصص الفترة المحتسبة</label><input id="settleCount" type="number" min="0" step="1" value="${count}" oninput="emciaSettlementPreview()"></div><div><label>ثمن الحصة قبل التخفيض</label><input id="settleUnit" type="number" min="0.0001" step="0.0001" value="${old?.unitPrice??(total?+(regular/total).toFixed(4):'')}" oninput="emciaSettlementPreview()"></div></div><p class="muted">الحصص المبرمجة للشهر: ${total}. الثمن المقترح = واجب الشهر ÷ حصص الشهر. يمكن تصحيح عدد الحصص والثمن حسب الاتفاق. التسوية تخص هذا الشهر فقط، ويعود الواجب الشهري المعتاد في الشهر التالي ما لم يتوقف المتعلم.</p><div id="settlePreview" aria-live="polite"></div><button type="button" class="secondary" onclick="emciaUseSettlementAmount()">اعتماد المبلغ المتبقي المقترح</button><button type="button" class="secondary" onclick="emciaSaveBillingAgreement()">حفظ التسوية دون قبض جديد</button>`;
+ host.innerHTML=`<h4>تسوية الشهر حسب الحصص</h4><div class="row"><div><label>من</label><input id="settleFrom" type="date" value="${esc(from)}" onchange="emciaSettlementDates()"></div><div><label>إلى (مشمول)</label><input id="settleTo" type="date" value="${esc(to)}" onchange="emciaSettlementDates()"></div><div><label>حصص الفترة المحتسبة</label><input id="settleCount" type="number" min="0" step="1" value="${count}" oninput="emciaSettlementPreview()"></div><div><label>طريقة حساب الحصة</label><select id="settleMethod" onchange="emciaSettlementPreview()"><option value="ratio">واجب الشهر ÷ عدد الحصص</option><option value="fixed" ${old?.method==="fixed"||old&&!old.method||!total?"selected":""}>ثمن ثابت للحصة</option></select></div><div><label>عدد حصص الشهر</label><input id="settleTotal" type="number" min="1" step="1" value="${old?.total||total}" oninput="emciaSettlementPreview()"></div><div><label>ثمن الحصة قبل التخفيض</label><input id="settleUnit" type="number" min="0" step="any" value="${old?.unitPrice??(total?regular/total:'')}" oninput="emciaSettlementPreview()"></div></div><p class="muted">واجب الشهر ${regular} درهم. تُحتسب الأيام 1 إلى 28 فقط. يُقرّب مجموع التسوية بعد التخفيض لأقرب درهم. يبدأ الاستحقاق يوم 1 من الشهر الموالي.</p><div id="settlePreview" aria-live="polite"></div><button type="button" class="secondary" onclick="emciaUseSettlementAmount()">اعتماد المبلغ المتبقي المقترح</button><button type="button" class="secondary" onclick="emciaSaveBillingAgreement()">حفظ التسوية دون قبض جديد</button>`;
  emciaSettlementPreview();
 }
 function emciaSettlementDates(){const e=enrollmentFor($('#ps').value,window.pg,$('#pam').value);if(!e)return;const f=$('#settleFrom').value,t=$('#settleTo').value;if(emciaValidDate(f)&&emciaValidDate(t)&&f<=t)$('#settleCount').value=emciaScheduledCount(e.gid,f,t);emciaSettlementPreview()}
 function emciaSettlementDraft(){
- const m=$('#pam')?.value,sid=$('#ps')?.value,e=enrollmentFor(sid,window.pg,m),from=$('#settleFrom')?.value,to=$('#settleTo')?.value,count=Number($('#settleCount')?.value),unitPrice=Number($('#settleUnit')?.value);
+ const m=$('#pam')?.value,sid=$('#ps')?.value,e=enrollmentFor(sid,window.pg,m),from=$('#settleFrom')?.value,to=$('#settleTo')?.value,count=$('#settleCount')?.valueAsNumber;
+ const method=$('#settleMethod').value,ratio=method==='ratio',total=$('#settleTotal').valueAsNumber;
+ const unit=$('#settleUnit');unit.readOnly=ratio;$('#settleTotal').disabled=!ratio;
+ const regular=emciaMonthlyTerms(by(db.g,window.pg),e,m).regular;
+ const unitPrice=ratio?regular/total:unit.valueAsNumber;
+ if(ratio)unit.value=Number.isFinite(unitPrice)?+unitPrice.toFixed(4):'';
+ if(ratio&&(!Number.isInteger(total)||total<1||count>total)||from?.slice(8)>'28'&&count>0)return null;
  if(!e||!emciaEnrollmentMonth(e,m)||!emciaValidDate(from)||!emciaValidDate(to)||from>to||from.slice(0,7)!==m||to.slice(0,7)!==m||from<e.start||e.end&&to>e.end||!Number.isInteger(count)||count<0||count>200||!Number.isFinite(unitPrice)||unitPrice<=0)return null;
- const agreement={id:e.monthlySettlements?.find(x=>x.month===m)?.id||uid(),month:m,from,to,count,unitPrice,updatedAt:new Date().toISOString()};
+ const agreement={id:e.monthlySettlements?.find(x=>x.month===m)?.id||uid(),month:m,from,to,count,unitPrice,method,total:ratio?total:null,roundMAD:true,updatedAt:new Date().toISOString()};
  const temp={...e,monthlySettlements:[...(e.monthlySettlements||[]).filter(x=>x.month!==m),agreement]},split=emciaPaymentSplitCore(by(db.g,e.gid),temp,0,m);
- const paid=db.p.filter(p=>p.sid===sid&&p.gid===e.gid).reduce((sum,p)=>sum+allocatedAmountForMonth(p,m),0);
+ const paid=db.p.filter(p=>p.sid===sid&&p.gid===e.gid&&!p.voidedAt&&!p.cancelledAt).reduce((sum,p)=>sum+allocatedAmountForMonth(p,m)*(p.netAfterRefund!=null&&+p.a>0?p.netAfterRefund/p.a:1),0);
  return {e,agreement,split,paid,remaining:Math.max(0,Math.round((split.due-paid)*100)/100)};
 }
 function emciaSaveBillingAgreement(){
@@ -2098,7 +2116,7 @@ function emciaSaveBillingAgreement(){
  x.e.monthlySettlements=[...(x.e.monthlySettlements||[]).filter(a=>a.month!==x.agreement.month),x.agreement];save();emciaSettlementPanel();alert('حُفظ استحقاق التسوية دون تسجيل أي مبلغ مقبوض جديد.');
 }
 function emciaSettlementPreview(){const h=$('#settlePreview');if(!h)return;const x=emciaSettlementDraft();h.textContent=x?`المستحق بعد التخفيض: ${money(x.split.due)} — المؤدى سابقاً: ${money(x.paid)} — المتبقي: ${money(x.remaining)}`:'راجع الفترة وعدد الحصص وثمن الحصة؛ يجب أن تكون داخل شهر الاستحقاق وفترة التسجيل.'}
-function emciaUseSettlementAmount(){const x=emciaSettlementDraft();if(x)$('#pa').value=x.remaining.toFixed(2)}
+function emciaUseSettlementAmount(){const x=emciaSettlementDraft();if(x)$('#pa').value=String(x.remaining)}
 
 function emciaEditRegistrationDetails(id){
  let o=by(db.s,id);if(!o)return;
@@ -2593,7 +2611,7 @@ function emciaMonthlyTerms(g,e,m){
  const recurringFee=e?.monthlyFeeFrom&&m>=e.monthlyFeeFrom?e.monthlyFee:null;
  const regular=Math.max(0,Number(firstMonthFee??recurringFee??g?.f)||0);
  const settlement=e?.monthlySettlements?.find(x=>x.month===m);
- const base=settlement?Math.round(Number(settlement.count)*Number(settlement.unitPrice)*100)/100:regular;
+ const base=settlement?.roundMAD?settlement.count*settlement.unitPrice:settlement?Math.round(Number(settlement.count)*Number(settlement.unitPrice)*100)/100:regular;
  return {base,regular,factor:settlement?(regular>0?base/regular:0):1,settlement};
 }
 function emciaRepricePayments(state,split){
@@ -2641,11 +2659,11 @@ function emciaPaymentSplitCore(g,e,amount,month){
  if(disc)disc={...disc,amount:disc.amount*terms.factor,teacher:disc.teacher*terms.factor,emcia:disc.emcia*terms.factor};
  let D=disc?.amount||0;
  if(e?.start&&month<e.start.slice(0,7)||e?.end&&!emciaEnrollmentMonth(e,month))return {teacher:0,emcia:0,discount:0,due:0,base:0,discountTeacher:0,discountEmcia:0};
- let due=Math.max(0,base-D),teacherFull=base*rate-(disc?.teacher||0),emciaFull=base*(1-rate)-(disc?.emcia||0);
+ let due=Math.max(0,base-D);if(terms.settlement?.roundMAD)due=Math.round(due+1e-9);let teacherFull=base*rate-(disc?.teacher||0),emciaFull=base*(1-rate)-(disc?.emcia||0);
  teacherFull=Math.max(0,teacherFull);emciaFull=Math.max(0,emciaFull);
  let a=+amount||0,scale=due>0?Math.min(1,a/due):0;
  let td=Math.round((teacherFull*scale+Number.EPSILON)*100)/100,ee=Math.round((emciaFull*scale+Number.EPSILON)*100)/100;
- if(!disc?.amount&&a<=due){ee=Math.round((a-td)*100)/100;}
+ if(terms.settlement?.roundMAD){td=Math.min(D?td:Math.round(Math.min(a,due)*rate*100)/100,a,due);ee=Math.round((Math.min(a,due)-td)*100)/100;}else if(!disc?.amount&&a<=due){ee=Math.round((a-td)*100)/100;}
  if(a>due&&(!e?.end||e.transferredTo)&&!terms.settlement){let extra=a-due;ee+=extra}
  return {teacher:td,emcia:ee,discount:D,due,base,discountTeacher:disc?.teacher||0,discountEmcia:disc?.emcia||0}
 }
@@ -3101,6 +3119,7 @@ function emciaSessionBalancesHTML(month,sid=''){
 function emciaSessionPaymentSelection(){
  const gid=window.pg||"",sid=$("#ps")?.value||"",e=db.e.find(x=>x.active&&x.gid===gid&&x.sid===sid);
  const isSession=(window.emciaPaymentMode||"monthly")==="session";
+ if($("#cashDay"))$("#cashDay").hidden=isSession;
  const box=$("#sessionPaymentBox");if(box)box.style.display=isSession?"block":"none";
  const regular=$("#regularPaymentBox");if(regular)regular.style.display=isSession?"none":"grid";
  if(!isSession||!box)return;
@@ -3170,7 +3189,7 @@ function payments(){
  if(gid&&!availableGroups.some(g=>g.id===gid)){gid='';window.pg='';eligible=[]}
 
  $("#payments").innerHTML=`<div class="card"><h3>تسجيل الأداء — التحصيل الفعلي</h3><p class="muted">هذه الواجهة مخصصة فقط للمبالغ التي قبضتها المؤسسة فعلياً من المتعلم.</p><div class="row"><div><label for="paymentEntryMode">نوع الأداء</label><select id="paymentEntryMode" onchange="emciaChangePaymentMode(this.value)"><option value="monthly">واجبات الدراسة</option><option value="extra" ${mode==="extra"?"selected":""}>المداخيل الإضافية للمتعلم</option></select></div></div>
- ${mode==="extra"?emciaLearnerExtraForm():`<div class="row emcia-payment-pairs"><div><label>الفوج</label><select onchange="emciaChangePaymentGroup(this.value)"><option value="">— اختر فوجا —</option>${opts(availableGroups,gid)}</select></div><div><label>المتعلم</label><select id="ps" onchange="emciaSelectPaymentStudent()"><option value="">— اختر متعلما —</option>${opts(eligible)}</select></div><div><label>البحث باسم المتعلم</label><input id="paymentStudentSearch" placeholder="اكتب الاسم" value="${esc(window.emciaPaymentSearch||'')}" autocomplete="off" oninput="emciaFilterPaymentStudents()" style="margin-bottom:6px"></div><div id="regularPaymentBox" style="display:${mode==="session"?"none":"grid"}"><div><label>المبلغ المؤدى فعلياً</label><input id="pa" type="number" placeholder="المبلغ المقبوض"></div><div><label>تاريخ الأداء الفعلي</label><input id="pd" type="date" value="${today()}"></div><div><label>شهر الاستحقاق</label><input id="pam" type="month" value="${nowMonth()}" onchange="emciaSettlementPanel()"></div><div><label>رقم التوصيل</label><input id="preceipt" placeholder="مثال: 125 أو 125/1"></div><div><label>طريقة الأداء</label><select id="pmethod" onchange="togglePaymentReference()"><option value="cash" selected>نقداً</option><option value="transfer">تحويل بنكي</option><option value="cheque">شيك</option><option value="other">أخرى</option></select></div><div id="prefWrap" style="display:none"><label>مرجع العملية</label><input id="pref" placeholder="مرجع التحويل / الشيك / العملية"></div><div><label for="pty">نوع الأداء</label><select id="pty" onchange="if(this.value==='extra')emciaChangePaymentMode('extra');else toggleCompositePayment()"><option value="payment">أداء شهري</option><option value="partial">أداء جزئي</option><option value="settlement">تسوية</option><option value="composite">أداء مركب</option><option value="arrears">متأخرات</option><option value="extra">المداخيل الإضافية للمتعلم</option></select></div><div id="pSettlement" class="card" hidden></div><div id="pcompWrap" style="display:none"><label>توزيع مبلغ التوصيل على الأشهر</label><div id="pcompRows"></div><button type="button" class="secondary" onclick="addCompositeRow()">+ إضافة شهر</button><div id="pcompSummary" class="muted" style="margin-top:8px"></div></div><div><label for="pnote">ملاحظة</label><input id="pnote" placeholder="ملاحظة"></div><button id="paymentSubmit" onclick="addPayment()">تسجيل الأداء</button><details id="paymentReceiptHelp"><summary>إرشادات التوصيل المشترك</summary><p>سجّل حصة كل متعلم فقط، مع لاحقة مختلفة للرقم: 125/1، 125/2. لا تكرر المبلغ الإجمالي.</p></details></div></div><div id="sessionPaymentBox" class="card" style="display:${mode==="session"?"block":"none"}"><h3>دفعات الحصص</h3><p class="muted">سجل مستقل للمبالغ المقبوضة فعلياً. تظهر المقبوضات في التقارير والصندوق، وتُوزّع حصص الأستاذ والمؤسسة بعد إنجاز الحصة وتحصيل مقابلها. المبلغ المسبق يبقى رصيداً للمتعلم.</p><div class="row"><div><label>المبلغ المقبوض</label><input id="spa" type="number" min="0.01" step="0.01"></div><div><label>تاريخ القبض</label><input id="spd" type="date" value="${today()}"></div><div><label>رقم التوصيل</label><input id="spr"></div><div><label>نوع الدفعة</label><select id="spt"><option value="instant">فوري</option><option value="advance">مسبق</option><option value="later">لاحق</option></select></div><div><label>طريقة الأداء</label><select id="spmethod"><option value="cash">نقداً</option><option value="transfer">تحويل بنكي</option><option value="cheque">شيك</option><option value="other">أخرى</option></select></div><div><label>ملاحظة</label><input id="spnote"></div><button type="button" onclick="emciaAddSessionPayment()">حفظ دفعة الحصص</button></div><div id="sessionPaymentSummary" class="muted"></div><div id="sessionPaymentHistory"></div></div><div class="muted">شهر دخول المال إلى الميزانية يُستخرج تلقائياً من تاريخ الأداء الفعلي. شهر الاستحقاق = الشهر الذي يغطيه الأداء. التخفيض النشط لذلك الشهر يُحتسب تلقائياً عند توزيع حصة الأستاذ والمؤسسة.</div>`}</div>
+ ${mode==="extra"?emciaLearnerExtraForm():`<div class="row emcia-payment-pairs"><div id="cashDay"><label>تاريخ اليوم / القبض</label><input id="pd" type="date" value="${today()}"></div><div><label>الفوج</label><select onchange="emciaChangePaymentGroup(this.value)"><option value="">— اختر فوجا —</option>${opts(availableGroups,gid)}</select></div><div><label>المتعلم</label><select id="ps" onchange="emciaSelectPaymentStudent()"><option value="">— اختر متعلما —</option>${opts(eligible)}</select></div><div><label>البحث باسم المتعلم</label><input id="paymentStudentSearch" placeholder="اكتب الاسم" value="${esc(window.emciaPaymentSearch||'')}" autocomplete="off" oninput="emciaFilterPaymentStudents()" style="margin-bottom:6px"></div><div id="regularPaymentBox" style="display:${mode==="session"?"none":"grid"}"><div><label>شهر الاستحقاق</label><input id="pam" type="month" value="${nowMonth()}" onchange="emciaSettlementPanel()"></div><div><label>تاريخ الاستحقاق</label><input readonly id="pDue" dir="ltr"></div><div><label>المبلغ المؤدى فعلياً</label><input id="pa" type="number" placeholder="المبلغ المقبوض"></div><div><label>رقم التوصيل</label><input id="preceipt" placeholder="مثال: 125 أو 125/1"></div><div><label for="pty">نوع الأداء</label><select id="pty" onchange="if(this.value==='extra')emciaChangePaymentMode('extra');else toggleCompositePayment()"><option value="payment">أداء شهري</option><option value="partial">أداء جزئي</option><option value="settlement">تسوية</option><option value="composite">أداء مركب</option><option value="arrears">متأخرات</option><option value="extra">المداخيل الإضافية للمتعلم</option></select></div><div><label>طريقة الأداء</label><select id="pmethod" onchange="togglePaymentReference()"><option value="cash" selected>نقداً</option><option value="transfer">تحويل بنكي</option><option value="cheque">شيك</option><option value="other">أخرى</option></select></div><div id="prefWrap" style="display:none"><label>مرجع العملية</label><input id="pref" placeholder="مرجع التحويل / الشيك / العملية"></div><div id="pSettlement" class="card" hidden></div><div id="pcompWrap" style="display:none"><label>توزيع مبلغ التوصيل على الأشهر</label><div id="pcompRows"></div><button type="button" class="secondary" onclick="addCompositeRow()">+ إضافة شهر</button><div id="pcompSummary" class="muted" style="margin-top:8px"></div></div><div><label for="pnote">ملاحظة</label><input id="pnote" placeholder="ملاحظة"></div><button id="paymentSubmit" onclick="addPayment()">تسجيل الأداء</button><details id="paymentReceiptHelp"><summary>إرشادات التوصيل المشترك</summary><p>سجّل حصة كل متعلم فقط، مع لاحقة مختلفة للرقم: 125/1، 125/2. لا تكرر المبلغ الإجمالي.</p></details></div></div><div id="sessionPaymentBox" class="card" style="display:${mode==="session"?"block":"none"}"><h3>دفعات الحصص</h3><p class="muted">سجل مستقل للمبالغ المقبوضة فعلياً. تظهر المقبوضات في التقارير والصندوق، وتُوزّع حصص الأستاذ والمؤسسة بعد إنجاز الحصة وتحصيل مقابلها. المبلغ المسبق يبقى رصيداً للمتعلم.</p><div class="row"><div><label>المبلغ المقبوض</label><input id="spa" type="number" min="0.01" step="0.01"></div><div><label>تاريخ القبض</label><input id="spd" type="date" value="${today()}"></div><div><label>رقم التوصيل</label><input id="spr"></div><div><label>نوع الدفعة</label><select id="spt"><option value="instant">فوري</option><option value="advance">مسبق</option><option value="later">لاحق</option></select></div><div><label>طريقة الأداء</label><select id="spmethod"><option value="cash">نقداً</option><option value="transfer">تحويل بنكي</option><option value="cheque">شيك</option><option value="other">أخرى</option></select></div><div><label>ملاحظة</label><input id="spnote"></div><button type="button" onclick="emciaAddSessionPayment()">حفظ دفعة الحصص</button></div><div id="sessionPaymentSummary" class="muted"></div><div id="sessionPaymentHistory"></div></div><div class="muted">شهر دخول المال إلى الميزانية يُستخرج تلقائياً من تاريخ الأداء الفعلي. شهر الاستحقاق = الشهر الذي يغطيه الأداء. التخفيض النشط لذلك الشهر يُحتسب تلقائياً عند توزيع حصة الأستاذ والمؤسسة.</div>`}</div>
  <div class="card"><h3>سجل الأداءات</h3><div class="row"><div><label for="paymentHistoryMonth">شهر الاستحقاق</label><input id="paymentHistoryMonth" type="month" value="${esc(window.emciaPaymentHistoryMonth??emciaLocalDay().slice(0,7))}" onchange="window.emciaPaymentHistoryMonth=this.value;emciaFilterPaymentHistory()"><button type="button" class="secondary" onclick="window.emciaPaymentHistoryMonth='';document.getElementById('paymentHistoryMonth').value='';emciaFilterPaymentHistory()">جميع الأشهر</button></div><div><label>البحث باسم المتعلم</label><input id="paymentHistorySearch" placeholder="اسم المتعلم" oninput="emciaFilterPaymentHistory()"></div><div><label>الفوج</label><select id="paymentHistoryGroup" onchange="emciaFilterPaymentHistory()"><option value="">جميع الأفواج</option>${opts(db.g,"")}</select></div></div><div style="overflow-x:auto"><table id="unifiedPayments"><tr><th>التاريخ</th><th>المتعلم</th><th>الفوج</th><th>النظام</th><th>المبلغ</th><th>رقم التوصيل</th><th>طريقة الأداء</th><th>الاستحقاق / النوع</th><th>إجراء</th></tr>${emciaUnifiedPaymentRows()}</table></div><p class="muted">دفعات الحصص مدرجة في المقبوضات المالية، وتوزيعها مرتبط بالحصص المنجزة. عدد الدفعات المسجلة بالحصة: ${db.sp.length}.</p></div>`;
  emciaFilterPaymentHistory();
  if(mode==="extra")emciaExtraSelect();
@@ -3232,10 +3251,12 @@ function emciaFilterPaymentHistory(){
  });
 }
 function emciaChangePaymentGroup(gid){
+ const day=$("#pd")?.value;
  window.pg=gid;
  window.emciaPaymentSearch="";
  window.emciaPaymentMode="monthly";
  payments();
+ if(day&&$("#pd"))$("#pd").value=day;
  const list=document.querySelector("#ps");
  if(list)list.value="";
 }
@@ -3245,6 +3266,7 @@ function emciaSelectPaymentStudent(){
  let mode=modes.includes("monthly")?"monthly":"session";
  if(modes.includes("monthly")&&modes.includes("session"))mode=confirm("المتعلم مسجل بالنظامين. موافق = شهري، إلغاء = بالحصة.")?"monthly":"session";
  window.emciaPaymentMode=mode;
+
  if($("#regularPaymentBox"))$("#regularPaymentBox").style.display=mode==="monthly"?"grid":"none";
  if($("#sessionPaymentBox"))$("#sessionPaymentBox").style.display=mode==="session"?"block":"none";
  emciaSessionPaymentSelection();emciaSettlementPanel();
@@ -3276,6 +3298,7 @@ function compositeAllocations(){
  return [...document.querySelectorAll(".composite-row")].map(r=>({month:r.querySelector(".pcmonth")?.value||"",amount:+(r.querySelector(".pcamount")?.value||0)})).filter(x=>x.month||x.amount)
 }
 function compositeSummary(){
+ emciaShowDue();
  let el=$("#pcompSummary");if(!el)return;
  let receipt=+($("#pa")?.value||0),allocs=compositeAllocations(),sum=allocs.reduce((s,x)=>s+x.amount,0),diff=receipt-sum;
  el.innerHTML=`مبلغ التوصيل: <b>${money(receipt)}</b> — مجموع التوزيع: <b>${money(sum)}</b> — الفرق: <b>${money(diff)}</b>`
@@ -3658,7 +3681,7 @@ function budget(){
 function addSaving(){let a=+$("#sa").value;if(!(a>0))return alert("أدخل المبلغ");db.sv.push({id:uid(),fund:$("#sf").value,a,month:$("#sm").value});save();budget()}
 function dueInfo(e,m,paid){
  let start=e.start||"",due=dueForEnrollmentMonth(e,m);
- let dueDate=(start && m===start.slice(0,7))?start:(m+"-01");
+ let dueDate=emciaMonthlyDate(e,m);
  let ps=db.p.filter(p=>p.sid===e.sid&&p.gid===e.gid&&p.allocMonth===m).sort((a,b)=>(a.date||"").localeCompare(b.date||""));
  let last=ps.length?ps[ps.length-1].date:"";
  let status=paid===0?"غير مؤدى":paid<due?"جزئي":last&&last>dueDate?"مؤدى متأخراً":"مؤدى في الموعد";
@@ -4450,7 +4473,7 @@ function emciaDailyPaymentRows(date,filters={}){
 
   const details=[];
   for(const mm of monthRange(e.start,month)){
-   const dueDate=mm===e.start.slice(0,7)?e.start:mm+'-01';if(dueDate>date)continue;
+   const dueDate=emciaMonthlyDate(e,mm);if(dueDate>date)continue;
    const due=Math.round(dueForEnrollmentMonth(e,mm)*100);
    const paid=db.p.filter(p=>p.sid===e.sid&&p.gid===e.gid&&(p.date||'')<=date).reduce((sum,p)=>{
     const ratio=p.netAfterRefund!=null&&+p.a>0?Math.max(0,+p.netAfterRefund)/(+p.a):1;
@@ -4798,8 +4821,10 @@ function emciaAgenda(root){
    const list=lessons.filter(s=>!hidden.has(groups.get(s.gid).tid)&&emciaOccurs(s,d));
    return `<section data-drop="${d}" class="${d===today?'current':''} ${mode==='month'&&!d.startsWith(first.slice(0,7))?'outside':''}"><button data-day="${d}">${fmt(d,{weekday:"short",day:"numeric",month:"short"})}</button>${list.map(s=>{
     const g=groups.get(s.gid),teacher=teachers.get(g.tid),absent=teacherSessionRecord(s.id,d)?.status==="absent";
+    const record=teacherSessionRecord(s.id,d),restored=record?.makeupDate||record?.status==="madeup";
+    const state=sessionAttendanceStatus(s,d),faded=!restored&&state.n>0&&state.done;
     const i=events.push({s,d,g,teacher,absent})-1;
-    return `<button draggable="${d>=today&&!ecPartner(s,d)}" data-event="${i}" style="--teacher:${absent?'#626975':teacher.c}" title="${esc(g.n+' · '+teacher.n+' · '+s.start+'–'+s.end)}"><bdi dir="ltr">${s.start}–${s.end}</bdi><br>${s.sharedClassId&&sharedPeers(s,d).length>1?'⇄ ':''}${absent?'✕ ':''}${s.type==='makeup'?'↺ ':ecPartner(s,d)?'↪ ':''}<bdi>${esc(g.linkCode||g.n)}</bdi>${mode==='day'?'<br>'+esc(teacher.n)+' · '+esc(by(db.rooms,s.rid)?.n):''}</button>`;
+    return `<button draggable="${d>=today&&!ecPartner(s,d)}" data-event="${i}" style="--teacher:${absent&&!restored?'#626975':teacher.c};${faded?'opacity:.65':''}" title="${esc(g.n+' · '+teacher.n+' · '+s.start+'–'+s.end)}"><bdi dir="ltr">${s.start}–${s.end}</bdi><br>${s.sharedClassId&&sharedPeers(s,d).length>1?'⇄ ':''}${restored?'✓ ':absent?'✕ ':faded?'✓ ':''}${s.type==='makeup'?'↺ ':ecPartner(s,d)?'↪ ':''}<bdi>${esc(g.linkCode||g.n)}</bdi>${mode==='day'?'<br>'+esc(teacher.n)+' · '+esc(by(db.rooms,s.rid)?.n):''}</button>`;
    }).join('')||'—'}</section>`;
   }).join('');
   root.innerHTML=`<div class="ec-tools"><button data-step="-1">${t("السابق","Précédent","Previous")}</button><button data-today>${t("اليوم","Aujourd’hui","Today")}</button><button data-step="1">${t("التالي","Suivant","Next")}</button><input aria-label="${t("التاريخ","Date","Date")}" type="date" value="${focus}">${Object.entries(labels).map(([k,v])=>`<button data-mode="${k}" aria-pressed="${mode===k}">${v}</button>`).join('')}</div>
@@ -5222,7 +5247,8 @@ function emciaAdministrativeAlerts(){
     if(typeSelect.value==='partial'&&category!=='partial')return;
     if(typeSelect.value==='unpaid'&&category!=='unpaid')return;
     if(typeSelect.value==='old'&&mm>=current)return;
-    items.push({student:objName(student),group:group.n||'—',remaining,month:mm,category});
+    const deadline=account.mode==="monthly"?emciaMonthlyDate(enrollmentFor(account.sid,account.gid,mm),mm):mm;
+    items.push({deadline,student:objName(student),group:group.n||'—',remaining,month:mm,category});
    });
   });
   items.sort((a,b)=>b.remaining-a.remaining);
@@ -5231,7 +5257,7 @@ function emciaAdministrativeAlerts(){
   if(!items.length){const empty=document.createElement('p');empty.textContent='لا توجد حالات مطابقة للتصفية.';list.appendChild(empty);return}
   items.slice(0,100).forEach(x=>{
    const line=document.createElement('div');line.style.cssText='padding:9px 0;border-bottom:1px solid #ddd';
-   const description=document.createElement('span');description.textContent=x.student+' — '+x.group+' | '+x.month+' | '+money(x.remaining)+' | '+(x.category==='partial'?'أداء جزئي':'غير مؤدى')+(x.month<current?' (شهر سابق)':'');
+   const description=document.createElement('span');description.textContent=x.student+' — '+x.group+' | '+x.deadline+' | '+money(x.remaining)+' | '+(x.category==='partial'?'أداء جزئي':'غير مؤدى')+(x.month<current?' (شهر سابق)':'');
    const detail=document.createElement('button');detail.type='button';detail.textContent='متابعة';detail.style.cssText='width:auto;min-height:32px;margin:4px 8px;padding:5px 10px;font:inherit;font-size:12px';
    detail.onclick=()=>{window.arm=current;window.arq=x.student;show('arrears')};
    line.append(description,detail);list.appendChild(line);
@@ -5329,6 +5355,7 @@ function dueForEnrollmentMonth(e,m,{beforeAdjustment=false}={}){
   if(approved!==null)return approved;
  }
  const terms=emciaMonthlyTerms(by(db.g,e.gid),e,m),discount=activeDiscount(e,m);
+ if(terms.settlement?.roundMAD)return Math.max(0,Math.round(terms.base-(discount?.amount||0)*terms.factor+1e-9));
  return Math.max(0,Math.round((terms.base-(discount?.amount||0)*terms.factor)*100)/100);
 }
 // Accrual analysis follows the lesson month; receipt/earnings reports retain recognition dates.
@@ -5467,7 +5494,10 @@ function emciaTeacherLateCashShortHTML(tid,m){
 function teacherShortReportHTML(tid,m){
  const d=teacherExportData(tid,m);if(!d.teacher)return "";
  const num=n=>Number(n||0).toLocaleString(LANG==="en"?"en-GB":"fr-MA",{minimumFractionDigits:2,maximumFractionDigits:2});
- const registrationDate=r=>db.e.filter(e=>e.sid===r.sid&&e.gid===r.gid&&(e.billingMode==="session"?"session":"monthly")===r.mode&&e.start).map(e=>e.start).sort()[0]||"—";
+ const registrationDate=r=>{
+  const e=emciaBillingEnrollment(db.e.filter(x=>(x.billingMode==="session"?"session":"monthly")===r.mode),r.sid,r.gid,m);
+  return r.mode==="session"?e?.start||"—":emciaMonthlyDate(e,m);
+ };
  const groups=d.groups.filter(g=>g.rows.length);
  const body=groups.map(g=>{
   const entries=g.rows.map(r=>'<tr><td>'+esc(r.name)+'</td><td class="date">'+esc(registrationDate({...r,gid:g.group.id}))+'</td><td class="amount">'+num(r.due)+'</td></tr>').join("");
@@ -5476,7 +5506,7 @@ function teacherShortReportHTML(tid,m){
  const studyTotal=d.groups.reduce((v,g)=>v+g.teacherDue,0),lateTotal=emciaTeacherLateCashTotal(tid,m),total=studyTotal+lateTotal;
  return '<style>.emcia-teacher-short{width:100%;max-width:100%;box-sizing:border-box;font-family:Arial,Tahoma,sans-serif;color:#111;direction:inherit}.emcia-teacher-short .teacher-meta{font-size:11px;margin:7px 0 14px}.emcia-teacher-short .teacher-full-table{width:100%;table-layout:fixed;border-collapse:collapse;margin:0 0 12px}.emcia-teacher-short .teacher-full-table th,.emcia-teacher-short .teacher-full-table td{border:1px solid #d9dee4!important;padding:6px 7px;font-size:11px;line-height:1.4;overflow-wrap:anywhere}.emcia-teacher-short .teacher-full-table th{background:#edf0f3!important;text-align:center}.emcia-teacher-short .teacher-full-table td:first-child{width:50%;text-align:right}.emcia-teacher-short .teacher-full-table .date{width:26%;text-align:center;direction:ltr;white-space:nowrap}.emcia-teacher-short .teacher-full-table .amount{width:24%;text-align:center;background:#f7f8f9!important;font-variant-numeric:tabular-nums;white-space:nowrap}.emcia-teacher-short .teacher-group-heading th{background:#e5e9ed!important;text-align:right!important;padding:7px}.emcia-teacher-short .teacher-group-total th{background:#edf0f3!important}.emcia-teacher-short .teacher-total{font-size:13px;text-align:center;border-top:1px solid #777;padding-top:10px;margin:12px 0 8px}.emcia-teacher-short .teacher-signature{text-align:center;margin:15px 0 0;font-size:12px;break-inside:avoid}.emcia-teacher-short .teacher-signature-space{height:45px}.emcia-teacher-short tr{break-inside:avoid;page-break-inside:avoid}@media print{.emcia-teacher-short .teacher-full-table th,.emcia-teacher-short .teacher-full-table td{font-size:10.5px;padding:5px 6px}.emcia-teacher-short .teacher-full-table{width:100%!important}}</style>'+
  '<div class="emcia-teacher-short"><p class="teacher-meta"><b>الأستاذ:</b> '+esc(objName(d.teacher))+' &nbsp; | &nbsp; <b>شهر الدراسة:</b> '+esc(emciaReportMonthLabel(m))+'</p>'+
- '<table class="teacher-full-table"><colgroup><col style="width:50%"><col style="width:26%"><col style="width:24%"></colgroup><thead><tr><th>اسم<br>المتعلم</th><th>تاريخ<br>التسجيل</th><th>مستحق<br>الأستاذ</th></tr></thead>'+(body||'<tbody><tr><td colspan="3">لا توجد تسجيلات لهذا الأستاذ خلال الشهر.</td></tr></tbody>')+'</table>'+
+ '<table class="teacher-full-table"><colgroup><col style="width:50%"><col style="width:26%"><col style="width:24%"></colgroup><thead><tr><th>اسم<br>المتعلم</th><th>الاستحقاق الشهري<br>أو تسجيل الحصص</th><th>مستحق<br>الأستاذ</th></tr></thead>'+(body||'<tbody><tr><td colspan="3">لا توجد تسجيلات لهذا الأستاذ خلال الشهر.</td></tr></tbody>')+'</table>'+
  emciaTeacherLateCashShortHTML(tid,m)+'<div class="teacher-total"><b>إجمالي مستحق الأستاذ للصرف: '+num(total)+'</b></div><div class="teacher-signature"><b>توقيع الأستاذ</b><div class="teacher-signature-space"></div></div></div>';
 }
 function teacherReportHTML(tid,m){
@@ -5743,7 +5773,7 @@ function emciaMonthlyTerms(g,e,m){
  const recurringFee=e?.monthlyFeeFrom&&m>=e.monthlyFeeFrom?e.monthlyFee:null;
  const regular=Math.max(0,Number(firstMonthFee??recurringFee??g?.f)||0);
  const settlement=e?.monthlySettlements?.find(x=>x.month===m);
- const base=settlement?Math.round(Number(settlement.count)*Number(settlement.unitPrice)*100)/100:regular;
+ const base=settlement?.roundMAD?settlement.count*settlement.unitPrice:settlement?Math.round(Number(settlement.count)*Number(settlement.unitPrice)*100)/100:regular;
  return {base,regular,factor:settlement?(regular>0?base/regular:0):1,settlement};
 }
 function emciaRepricePayments(state,split){
@@ -5807,9 +5837,10 @@ function cloudPaymentSplit(g,e,amount,month){
   else if(bearer==='custom'){dt=Number(e?.discountTeacher)||0;de=Number(e?.discountEmcia)||0}
  }
  d*=terms.factor;dt*=terms.factor;de*=terms.factor;
- const due=Math.max(0,base-d),scale=due>0?Math.min(1,(Number(amount)||0)/due):0;
+ const due=terms.settlement?.roundMAD?Math.max(0,Math.round(base-d+1e-9)):Math.max(0,base-d),scale=due>0?Math.min(1,(Number(amount)||0)/due):0;
  const teacher=Math.max(0,base*rate-dt)*scale;
  const emcia=Math.max(0,base*(1-rate)-de)*scale+((e?.end&&!e.transferredTo)||terms.settlement?0:Math.max(0,(Number(amount)||0)-due));
+ if(terms.settlement?.roundMAD){const paid=Math.min(Number(amount)||0,due),share=Math.min(paid,d?teacher:paid*rate);return {teacher:share,emcia:paid-share,due}}
  return {teacher,emcia,due};
 }
 /* Shared discount allocation preview: informational only, never rewrites settled receipts. */

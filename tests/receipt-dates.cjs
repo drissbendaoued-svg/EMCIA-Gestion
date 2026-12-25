@@ -11,7 +11,7 @@ const db={e:[
  {id:3,sid:1,gid:3,start:'2026-10-15',billingMode:'session'},
  {id:4,sid:1,gid:1,start:'2027-04-05'}
 ]},by=(a,id)=>a.find(x=>x.id===id);
-const dates=eval(['emciaEnrollmentMonth','emciaBillingEnrollment','emciaValidDate','emciaMonthEnd','emciaReceiptDates'].map(fn).join('\n')+'\nemciaReceiptDates');
+const dates=eval(['emciaEnrollmentMonth','emciaBillingEnrollment','emciaValidDate','emciaMonthEnd','emciaMonthlyDate','emciaReceiptDates'].map(fn).join('\n')+'\nemciaReceiptDates');
 const check=(gid,...months)=>dates({sid:1,gid,date:'2026-11-25'},'monthly',months.map(month=>({month})));
 assert.deepEqual(check(1,'2026-12'),{registration:'2026-10-10',due:'2026-12-10'});
 assert.equal(check(1,'2026-12','2026-11').due,'2026-11-10 / 2026-12-10');
