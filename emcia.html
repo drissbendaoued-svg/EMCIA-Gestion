@@ -5,7 +5,7 @@
 <title>EMCIA Gestion</title>
 <script src="./emcia-translations.js"></script>
 <script src="./emcia-i18n.js"></script>
-<meta name="emcia-release" content="2026.12.25.2">
+<meta name="emcia-release" content="2026.12.26.1">
 <meta name="application-name" content="EMCIA Gestion">
 <meta name="apple-mobile-web-app-title" content="EMCIA Gestion">
 <meta name="theme-color" content="#102a43">
@@ -846,7 +846,7 @@ main .page:not(#workspace):not(#home) textarea:focus-visible{outline:2px solid #
 <summary id="emcia-sync-indicator" data-sync-state="pending" aria-label="حالة الاتصال والمزامنة"><span aria-hidden="true"></span></summary>
 <div id="emcia-cloud-detail" aria-hidden="true"></div>
 </details>
-<button type="button" data-emcia-untranslated id="emcia-release" dir="ltr">2026.12.25.2</button>
+<button type="button" data-emcia-untranslated id="emcia-release" dir="ltr">2026.12.26.1</button>
 <span id="emcia-cloud-status" class="emcia-visually-hidden" role="status" aria-live="polite"></span>
 </div>
 </header>
@@ -1215,7 +1215,7 @@ function emciaOpenReturnedPayment(kind,id){
  window.pg=x.p.gid||"";window.emciaPaymentMode=kind==="session"?"session":"monthly";
  show("payments");
  const panel=document.getElementById("emciaReturnedDetails");if(panel)panel.open=true;
- if(kind==="monthly"){editPayment(x.p.id);show("payments");document.getElementById("emciaReturnedDetails")?.setAttribute("open","");}
+ if(kind==="monthly"){editPayment(x.p.id);document.getElementById("emciaReturnedDetails")?.setAttribute("open","");}
  else alert("تم فتح سجل الأداءات بالحصة. ابحثي عن التوصيل رقم "+(x.p.receiptNo||x.p.id)+" في السجل الأصلي.");
 }
 function emciaCorrectionCount(){
@@ -3340,26 +3340,55 @@ function addPayment(){
 function editPayment(id){
  const p=by(db.p,id);if(!p)return;
  if(p.adjustmentId||adjustmentForPayment(id))return alert('هذا الأداء مرتبط بتسوية استثنائية؛ عدله من قسم التسوية الاستثنائية.');
- const rn=prompt('رقم التوصيل',p.receiptNo||'');if(rn===null)return;
- const receiptNo=rn.trim();if(!receiptNo||[...db.p,...db.sp].some(x=>x.id!==id&&(x.receiptNo||'').trim()===receiptNo))return alert('رقم التوصيل غير صحيح أو مستعمل');
- const method=prompt('طريقة الأداء: cash / transfer / cheque / other',p.method||'cash');if(method===null)return;
- if(!['cash','transfer','cheque','other'].includes(method))return alert('طريقة الأداء غير صحيحة');
- const paymentRef=method==='cash'?'':prompt('مرجع العملية',p.paymentRef||'');if(paymentRef===null)return;
- const amount=prompt('المبلغ',p.a);if(amount===null)return;const a=Number(amount);if(!Number.isFinite(a)||a<=0)return alert('المبلغ غير صحيح');
- const date=prompt('تاريخ الأداء الفعلي YYYY-MM-DD',p.date||today());if(date===null)return;
- const am=prompt('شهر الاستحقاق YYYY-MM',p.allocMonth);if(am===null)return;
+ const t=(ar,fr,en)=>LANG==='fr'?fr:LANG==='en'?en:ar;
+ const dialog=document.createElement('dialog'),parts=paymentAllocations(p),composite=p.type==='composite'||parts.length>1;
+ const snapshot=JSON.stringify(p);
+ dialog.id='receiptEditor';dialog.setAttribute('aria-labelledby','receiptEditTitle');
+ dialog.style.cssText='width:min(94vw,560px);max-height:90dvh;overflow:auto;padding:18px;border:1px solid #829bb066;border-radius:16px;background:var(--card,#fff);color:inherit';
+ const title=t('تعديل التوصيل','Modifier le reçu','Edit receipt');
+ dialog.innerHTML=`<style>#receiptEditor::backdrop{background:#10294199}#receiptEditor form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}#receiptEditor label{min-width:0}#receiptEditor :is(input,select){min-width:0;max-width:100%;box-sizing:border-box}#receiptEditor output{display:block;font-weight:bold;padding:10px 3px;background:#199e8c20;text-align:center;border-radius:8px}#receiptEditor .wide{grid-column:1/-1}#receiptEditor [hidden]{display:none!important}@media(max-width:380px){#receiptEditor form{grid-template-columns:1fr}}</style>
+ <h3 id="receiptEditTitle">${title} · ${esc(name(db.s,p.sid))}</h3>
+ <form>
+ <label>${tr('رقم التوصيل')}<input required name="receipt" value="${esc(p.receiptNo||'')}"></label>
+ <label>${tr('تاريخ الأداء الفعلي')}<input required name="paid" type="date" value="${esc(p.date||today())}"></label>
+ <label>${tr('طريقة الأداء')}<select name="method">${['cash','transfer','cheque','other'].map(v=>'<option value="'+v+'" '+(v===(p.method||'cash')?'selected':'')+'>'+esc(tr(paymentMethodLabel(v)))+'</option>').join('')}</select></label>
+ <label>${tr('المبلغ')}<input required type="number" name="amount" min="0.01" step="0.01" value="${Number(p.a)}"></label>
+ <label class="wide">${tr('مرجع العملية')}<input name="reference" value="${esc(p.paymentRef||'')}"></label>
+ ${parts.map((part,i)=>`<label>${tr('شهر الاستحقاق')}<input required type="month" data-month value="${esc(part.month||'')}" ${p.type==='settlement'?'readonly':''}></label>
+ <label>${tr('تاريخ الاستحقاق')}<output dir="ltr" aria-live="polite"></output></label>
+ ${composite?`<label class="wide">${t('المبلغ المخصص للشهر','Montant du mois','Monthly allocation')}<input required type="number" min="0.01" step="0.01" data-share value="${Number(part.amount)}"></label>`:''}`).join('')}
+ <button type="submit">${tr('حفظ')}</button><button type="button" class="secondary">${tr('إلغاء')}</button>
+ </form>`;
+ document.body.append(dialog);
+ const form=dialog.querySelector('form'),f=form.elements,months=[...form.querySelectorAll('[data-month]')],outputs=form.querySelectorAll('output'),shares=form.querySelectorAll('[data-share]');
+ const sync=()=>{
+  f.reference.parentElement.hidden=f.method.value==='cash';
+  months.forEach((field,i)=>outputs[i].value=emciaReceiptDates(p,'monthly',[{month:field.value}]).due);
+ };
+ form.oninput=form.onchange=sync;sync();
+ dialog.querySelector('button[type=button]').onclick=()=>dialog.close();
+ dialog.onclose=()=>dialog.remove();
+ form.onsubmit=event=>{
+ event.preventDefault();
+ if(by(db.p,id)!==p||JSON.stringify(p)!==snapshot)return alert(t('تغيّر التوصيل. أعد فتحه.','Reçu modifié. Rouvrez-le.','Receipt changed. Reopen it.'));
+ const receiptNo=f.receipt.value.trim();if(!receiptNo||[...db.p,...db.sp].some(x=>x.id!==id&&(x.receiptNo||'').trim()===receiptNo))return alert('رقم التوصيل غير صحيح أو مستعمل');
+ const method=f.method.value,paymentRef=method==='cash'?'':f.reference.value;
+ const a=f.amount.valueAsNumber,date=f.paid.value,am=months[0].value;
+ if(!Number.isFinite(a)||a<=0)return alert('المبلغ غير صحيح');
  let allocations=null;
- if(p.type==='composite'){
-  allocations=paymentAllocations(p).map(x=>({...x}));allocations[0].month=am;
-  for(const x of allocations){const v=prompt('المبلغ المخصص لشهر '+x.month,x.amount);if(v===null)return;x.amount=Number(v);if(!Number.isFinite(x.amount)||x.amount<=0||!emciaEnrollmentMonth(emciaBillingEnrollment(db.e,p.sid,p.gid,x.month),x.month))return alert('توزيع الأشهر غير صحيح أو خارج فترة الدراسة');}
-  if(new Set(allocations.map(x=>x.month)).size!==allocations.length||Math.abs(allocations.reduce((n,x)=>n+x.amount,0)-a)>0.01)return alert('مجموع التوزيع يجب أن يساوي المبلغ دون تكرار الأشهر');
+ if(composite){
+  allocations=parts.map((x,i)=>({...x,month:months[i].value,amount:shares[i].valueAsNumber}));
+  if(allocations.some(x=>!Number.isFinite(x.amount)||x.amount<=0||!emciaEnrollmentMonth(emciaBillingEnrollment(db.e,p.sid,p.gid,x.month),x.month)))return alert('توزيع الأشهر غير صحيح أو خارج فترة الدراسة');
+  if(new Set(allocations.map(x=>x.month)).size!==allocations.length||allocations.reduce((n,x)=>n+Math.round(x.amount*100),0)!==Math.round(a*100))return alert('مجموع التوزيع يجب أن يساوي المبلغ دون تكرار الأشهر');
  }
  if(p.type==='settlement'&&am!==p.allocMonth)return alert('تسوية الحصص مرتبطة بشهرها؛ لا تنقلها إلى شهر آخر.');
  const en=emciaBillingEnrollment(db.e,p.sid,p.gid,am,p.enrollmentId);
  if(!emciaValidDate(date)||!emciaEnrollmentMonth(en,am))return alert('التاريخ غير صحيح أو الشهر خارج فترة الدراسة');
  if(en.monthlySettlements?.some(x=>x.month===am)&&adjustmentTeacherPaid(by(db.g,p.gid)?.tid,am))return alert('سبق أداء مستحقات الأستاذ؛ راجع التسوية الاستثنائية أولاً.');
- const split=paymentSplit(p.sid,p.gid,a,am);
- Object.assign(p,{receiptNo,method,paymentRef,allocations,a,date,receiptMonth:date.slice(0,7),allocMonth:am,d:split.teacher,e:split.emcia,discount:split.discount,discountTeacher:split.discountTeacher,discountEmcia:split.discountEmcia,dueAfterDiscount:split.due});save();payments();
+ const split=composite?{teacher:0,emcia:0,discount:0,discountTeacher:0,discountEmcia:0,due:0}:paymentSplit(p.sid,p.gid,a,am);
+ Object.assign(p,{receiptNo,method,paymentRef,allocations,a,date,receiptMonth:date.slice(0,7),allocMonth:am,d:split.teacher,e:split.emcia,discount:split.discount,discountTeacher:split.discountTeacher,discountEmcia:split.discountEmcia,dueAfterDiscount:split.due});save();dialog.close();payments();
+ };
+ dialog.showModal();
 }
 
 const expenseCats=["المدير","المحاسبة","الكاتبة الصباحية","الكاتبة المسائية","المنظفة","الكراء","كهرباء الطابق الأول","كهرباء الطابق الثاني","الهاتف والإنترنت","النظافة","النسخ","الماء","إشهار","معدات","إصلاحات","أمسية","المنزل","أخرى"];
