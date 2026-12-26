@@ -5,7 +5,7 @@
 <title>EMCIA Gestion</title>
 <script src="./emcia-translations.js"></script>
 <script src="./emcia-i18n.js"></script>
-<meta name="emcia-release" content="2026.12.26.6">
+<meta name="emcia-release" content="2026.12.26.7">
 <meta name="application-name" content="EMCIA Gestion">
 <meta name="apple-mobile-web-app-title" content="EMCIA Gestion">
 <meta name="theme-color" content="#102a43">
@@ -846,7 +846,7 @@ main .page:not(#workspace):not(#home) textarea:focus-visible{outline:2px solid #
 <summary id="emcia-sync-indicator" data-sync-state="pending" aria-label="حالة الاتصال والمزامنة"><span aria-hidden="true"></span></summary>
 <div id="emcia-cloud-detail" aria-hidden="true"></div>
 </details>
-<button type="button" data-emcia-untranslated id="emcia-release" dir="ltr">2026.12.26.6</button>
+<button type="button" data-emcia-untranslated id="emcia-release" dir="ltr">2026.12.26.7</button>
 <span id="emcia-cloud-status" class="emcia-visually-hidden" role="status" aria-live="polite"></span>
 </div>
 </header>
@@ -3567,7 +3567,7 @@ function emciaTeacherLateCashRows(tid,m){
   const total=Number(p.a)||0;if(!(total>0))return;
   const factor=p.netAfterRefund==null?1:Math.max(0,Number(p.netAfterRefund)||0)/total;
   paymentAllocations(p).filter(a=>a.month&&a.month<m&&Number(a.amount)>0).forEach(a=>{
-   rows.push({sid:p.sid,gid:p.gid,receipt:p.receiptNo||p.receipt||p.number||"—",date:p.date,month:a.month,amount:Number(a.amount)*factor,teacher:emciaMonthlyRecognizedParts(p,a.month).teacher*Number(a.amount)/allocatedAmountForMonth(p,a.month)});
+   rows.push({sid:p.sid,gid:p.gid,receipt:p.receiptNo||p.receipt||p.number||"—",date:p.date,month:a.month,dueDate:emciaReceiptDates(p,"monthly",[a]).due,amount:Number(a.amount)*factor,teacher:emciaMonthlyRecognizedParts(p,a.month).teacher*Number(a.amount)/allocatedAmountForMonth(p,a.month)});
   });
  });
  return rows;
@@ -5683,12 +5683,12 @@ function emciaTeacherLateCashShortHTML(tid,m){
  if(!rows.length)return "";
  const grouped=new Map();
  rows.forEach(x=>{
-  const key=JSON.stringify([x.sid,x.month]);
-  if(!grouped.has(key))grouped.set(key,{name:name(db.s,x.sid),month:x.month,amount:0});
+  const key=JSON.stringify([x.sid,x.month,x.dueDate]);
+  if(!grouped.has(key))grouped.set(key,{name:name(db.s,x.sid),month:x.month,dueDate:x.dueDate,amount:0});
   grouped.get(key).amount+=x.teacher;
  });
  const items=[...grouped.values()];
- return '<div class="teacher-late-short"><h3>مستحقات متأخرة قُبضت هذا الشهر</h3><table class="teacher-learner-table" style="width:100%;max-width:100%"><tr><th>المتعلم</th><th>شهر الاستحقاق</th><th>مستحق الأستاذ</th></tr>'+items.map(x=>'<tr><td>'+esc(x.name)+'</td><td>'+esc(x.month)+'</td><td>'+money(x.amount)+'</td></tr>').join("")+'<tr><th colspan="2">مجموع المتأخرات</th><th>'+money(items.reduce((sum,x)=>sum+x.amount,0))+'</th></tr></table></div>';
+ return '<div class="teacher-late-short"><h3>مستحقات متأخرة قُبضت هذا الشهر</h3><table class="teacher-learner-table" style="width:100%;max-width:100%"><tr><th>المتعلم</th><th>شهر الاستحقاق</th><th>تاريخ الاستحقاق</th><th>مستحق الأستاذ</th></tr>'+items.map(x=>'<tr><td>'+esc(x.name)+'</td><td>'+esc(x.month)+'</td><td dir="ltr">'+esc(x.dueDate)+'</td><td>'+money(x.amount)+'</td></tr>').join("")+'<tr><th colspan="3">مجموع المتأخرات</th><th>'+money(items.reduce((sum,x)=>sum+x.amount,0))+'</th></tr></table></div>';
 }
 function emciaTeacherReportDate(r,gid,m){
  const e=emciaBillingEnrollment(db.e.filter(x=>(x.billingMode==="session"?"session":"monthly")===r.mode),r.sid,gid,m);
@@ -5713,7 +5713,7 @@ function teacherShortReportHTML(tid,m){
  const studyTotal=d.groups.reduce((v,g)=>v+g.teacherDue,0),lateTotal=emciaTeacherLateCashTotal(tid,m),total=studyTotal+lateTotal;
  return '<style>.emcia-teacher-short{width:100%;max-width:100%;box-sizing:border-box;font-family:Arial,Tahoma,sans-serif;color:#111;direction:inherit}.emcia-teacher-short .teacher-meta{font-size:11px;margin:7px 0 14px}.emcia-teacher-short .teacher-full-table{width:100%;table-layout:fixed;border-collapse:collapse;margin:0 0 12px}.emcia-teacher-short .teacher-full-table th,.emcia-teacher-short .teacher-full-table td{border:1px solid #d9dee4!important;padding:6px 7px;font-size:11px;line-height:1.4;overflow-wrap:anywhere}.emcia-teacher-short .teacher-full-table th{background:#edf0f3!important;text-align:center}.emcia-teacher-short .teacher-full-table td:first-child{width:50%;text-align:right}.emcia-teacher-short .teacher-full-table .date{width:26%;text-align:center;direction:ltr;white-space:nowrap}.emcia-teacher-short .teacher-full-table .amount{width:24%;text-align:center;background:#f7f8f9!important;font-variant-numeric:tabular-nums;white-space:nowrap}.emcia-teacher-short .teacher-group-heading th{background:#e5e9ed!important;text-align:right!important;padding:7px}.emcia-teacher-short .teacher-group-total th{background:#edf0f3!important}.emcia-teacher-short .teacher-total{font-size:13px;text-align:center;border-top:1px solid #777;padding-top:10px;margin:12px 0 8px}.emcia-teacher-short .teacher-signature{text-align:center;margin:15px 0 0;font-size:12px;break-inside:avoid}.emcia-teacher-short .teacher-signature-space{height:45px}.emcia-teacher-short tr{break-inside:avoid;page-break-inside:avoid}@media print{.emcia-teacher-short .teacher-full-table th,.emcia-teacher-short .teacher-full-table td{font-size:10.5px;padding:5px 6px}.emcia-teacher-short .teacher-full-table{width:100%!important}}</style>'+
  '<div class="emcia-teacher-short"><p class="teacher-meta"><b>الأستاذ:</b> '+esc(objName(d.teacher))+' &nbsp; | &nbsp; <b>شهر الدراسة:</b> '+esc(emciaReportMonthLabel(m))+'</p>'+
- '<table class="teacher-full-table"><colgroup><col style="width:50%"><col style="width:26%"><col style="width:24%"></colgroup><thead><tr><th>اسم<br>المتعلم</th><th>الاستحقاق الشهري<br>أو تسجيل الحصص</th><th>مستحق<br>الأستاذ</th></tr></thead>'+(body||'<tbody><tr><td colspan="3">لا توجد تسجيلات لهذا الأستاذ خلال الشهر.</td></tr></tbody>')+'</table>'+
+ '<table class="teacher-full-table"><colgroup><col style="width:50%"><col style="width:26%"><col style="width:24%"></colgroup><thead><tr><th>اسم<br>المتعلم</th><th>تاريخ الاستحقاق'+(groups.some(g=>g.rows.some(r=>r.mode==="session"))?'<br>أو تسجيل الحصص':'')+'</th><th>مستحق<br>الأستاذ</th></tr></thead>'+(body||'<tbody><tr><td colspan="3">لا توجد تسجيلات لهذا الأستاذ خلال الشهر.</td></tr></tbody>')+'</table>'+
  emciaTeacherLateCashShortHTML(tid,m)+'<div class="teacher-total"><b>إجمالي مستحق الأستاذ للصرف: '+num(total)+'</b></div><div class="teacher-signature"><b>توقيع الأستاذ</b><div class="teacher-signature-space"></div></div></div>';
 }
 function teacherReportHTML(tid,m){
