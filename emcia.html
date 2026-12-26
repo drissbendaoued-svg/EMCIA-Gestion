@@ -5,7 +5,7 @@
 <title>EMCIA Gestion</title>
 <script src="./emcia-translations.js"></script>
 <script src="./emcia-i18n.js"></script>
-<meta name="emcia-release" content="2026.12.26.3">
+<meta name="emcia-release" content="2026.12.26.4">
 <meta name="application-name" content="EMCIA Gestion">
 <meta name="apple-mobile-web-app-title" content="EMCIA Gestion">
 <meta name="theme-color" content="#102a43">
@@ -846,7 +846,7 @@ main .page:not(#workspace):not(#home) textarea:focus-visible{outline:2px solid #
 <summary id="emcia-sync-indicator" data-sync-state="pending" aria-label="حالة الاتصال والمزامنة"><span aria-hidden="true"></span></summary>
 <div id="emcia-cloud-detail" aria-hidden="true"></div>
 </details>
-<button type="button" data-emcia-untranslated id="emcia-release" dir="ltr">2026.12.26.3</button>
+<button type="button" data-emcia-untranslated id="emcia-release" dir="ltr">2026.12.26.4</button>
 <span id="emcia-cloud-status" class="emcia-visually-hidden" role="status" aria-live="polite"></span>
 </div>
 </header>
@@ -2084,8 +2084,32 @@ function emciaMonthlyDate(e,m){
 }
 function emciaShowDue(){
  const out=$("#pDue");if(!out)return;
- const months=$("#pty")?.value==="composite"?compositeAllocations().map(a=>a.month):[$("#pam").value];
- out.value=months.filter(Boolean).map(m=>emciaMonthlyDate(enrollmentFor($("#ps").value,window.pg,m),m)).join(" / ")||"—";
+ const multi=$("#pty").value==="composite",sid=$("#ps").value;
+ out.parentElement.hidden=multi;$("#pam").parentElement.hidden=multi;
+ const sync=(field,m)=>{
+  const key=JSON.stringify([sid,window.pg,m]);
+  if(field.dataset.context===key)return;
+  field.dataset.context=key;
+  field.max=m?emciaMonthEnd(m):"";
+  const automatic=sid&&m?emciaMonthlyDate(enrollmentFor(sid,window.pg,m),m):"";
+  field.defaultValue=automatic==="—"?"":automatic;
+  field.value=field.defaultValue;
+  field.required=!!field.defaultValue;
+ };
+ sync(out,$("#pam").value);
+ if(multi)document.querySelectorAll("#pcompRows .composite-row").forEach(row=>sync(row.querySelector(".pcdue"),row.querySelector(".pcmonth").value));
+}
+function emciaEntryDates(){
+ emciaShowDue();
+ const fields=$("#pty").value==="composite"?[...document.querySelectorAll("#pcompRows .pcdue")]:[$("#pDue")];
+ const dates={};
+ for(const field of fields){
+  const month=field.id==="pDue"?$("#pam").value:field.closest(".composite-row").querySelector(".pcmonth").value;
+  if(!month)continue;
+  if(!field.reportValidity())return null;
+  if(field.value&&field.value!==field.defaultValue)dates[month]=field.value;
+ }
+ return dates;
 }
 function emciaSettlementPanel(){
  emciaShowDue();
@@ -3193,7 +3217,7 @@ function payments(){
  if(gid&&!availableGroups.some(g=>g.id===gid)){gid='';window.pg='';eligible=[]}
 
  $("#payments").innerHTML=`<div class="card"><h3>تسجيل الأداء — التحصيل الفعلي</h3><p class="muted">هذه الواجهة مخصصة فقط للمبالغ التي قبضتها المؤسسة فعلياً من المتعلم.</p><div class="row"><div><label for="paymentEntryMode">نوع الأداء</label><select id="paymentEntryMode" onchange="emciaChangePaymentMode(this.value)"><option value="monthly">واجبات الدراسة</option><option value="extra" ${mode==="extra"?"selected":""}>المداخيل الإضافية للمتعلم</option></select></div></div>
- ${mode==="extra"?emciaLearnerExtraForm():`<div class="row emcia-payment-pairs"><div id="cashDay"><label>تاريخ اليوم / القبض</label><input id="pd" type="date" value="${today()}"></div><div><label>الفوج</label><select onchange="emciaChangePaymentGroup(this.value)"><option value="">— اختر فوجا —</option>${opts(availableGroups,gid)}</select></div><div><label>المتعلم</label><select id="ps" onchange="emciaSelectPaymentStudent()"><option value="">— اختر متعلما —</option>${opts(eligible)}</select></div><div><label>البحث باسم المتعلم</label><input id="paymentStudentSearch" placeholder="اكتب الاسم" value="${esc(window.emciaPaymentSearch||'')}" autocomplete="off" oninput="emciaFilterPaymentStudents()" style="margin-bottom:6px"></div><div id="regularPaymentBox" style="display:${mode==="session"?"none":"grid"}"><div><label>شهر الاستحقاق</label><input id="pam" type="month" value="${nowMonth()}" onchange="emciaSettlementPanel()"></div><div><label>تاريخ الاستحقاق</label><input readonly id="pDue" dir="ltr"></div><div><label>المبلغ المؤدى فعلياً</label><input id="pa" type="number" placeholder="المبلغ المقبوض"></div><div><label>رقم التوصيل</label><input id="preceipt" placeholder="مثال: 125 أو 125/1"></div><div><label for="pty">نوع الأداء</label><select id="pty" onchange="if(this.value==='extra')emciaChangePaymentMode('extra');else toggleCompositePayment()"><option value="payment">أداء شهري</option><option value="partial">أداء جزئي</option><option value="settlement">تسوية</option><option value="composite">أداء مركب</option><option value="arrears">متأخرات</option><option value="extra">المداخيل الإضافية للمتعلم</option></select></div><div><label>طريقة الأداء</label><select id="pmethod" onchange="togglePaymentReference()"><option value="cash" selected>نقداً</option><option value="transfer">تحويل بنكي</option><option value="cheque">شيك</option><option value="other">أخرى</option></select></div><div id="prefWrap" style="display:none"><label>مرجع العملية</label><input id="pref" placeholder="مرجع التحويل / الشيك / العملية"></div><div id="pSettlement" class="card" hidden></div><div id="pcompWrap" style="display:none"><label>توزيع مبلغ التوصيل على الأشهر</label><div id="pcompRows"></div><button type="button" class="secondary" onclick="addCompositeRow()">+ إضافة شهر</button><div id="pcompSummary" class="muted" style="margin-top:8px"></div></div><div><label for="pnote">ملاحظة</label><input id="pnote" placeholder="ملاحظة"></div><button id="paymentSubmit" onclick="addPayment()">تسجيل الأداء</button><details id="paymentReceiptHelp"><summary>إرشادات التوصيل المشترك</summary><p>سجّل حصة كل متعلم فقط، مع لاحقة مختلفة للرقم: 125/1، 125/2. لا تكرر المبلغ الإجمالي.</p></details></div></div><div id="sessionPaymentBox" class="card" style="display:${mode==="session"?"block":"none"}"><h3>دفعات الحصص</h3><p class="muted">سجل مستقل للمبالغ المقبوضة فعلياً. تظهر المقبوضات في التقارير والصندوق، وتُوزّع حصص الأستاذ والمؤسسة بعد إنجاز الحصة وتحصيل مقابلها. المبلغ المسبق يبقى رصيداً للمتعلم.</p><div class="row"><div><label>المبلغ المقبوض</label><input id="spa" type="number" min="0.01" step="0.01"></div><div><label>تاريخ القبض</label><input id="spd" type="date" value="${today()}"></div><div><label>رقم التوصيل</label><input id="spr"></div><div><label>نوع الدفعة</label><select id="spt"><option value="instant">فوري</option><option value="advance">مسبق</option><option value="later">لاحق</option></select></div><div><label>طريقة الأداء</label><select id="spmethod"><option value="cash">نقداً</option><option value="transfer">تحويل بنكي</option><option value="cheque">شيك</option><option value="other">أخرى</option></select></div><div><label>ملاحظة</label><input id="spnote"></div><button type="button" onclick="emciaAddSessionPayment()">حفظ دفعة الحصص</button></div><div id="sessionPaymentSummary" class="muted"></div><div id="sessionPaymentHistory"></div></div><div class="muted">شهر دخول المال إلى الميزانية يُستخرج تلقائياً من تاريخ الأداء الفعلي. شهر الاستحقاق = الشهر الذي يغطيه الأداء. التخفيض النشط لذلك الشهر يُحتسب تلقائياً عند توزيع حصة الأستاذ والمؤسسة.</div>`}</div>
+ ${mode==="extra"?emciaLearnerExtraForm():`<div class="row emcia-payment-pairs"><div id="cashDay"><label>تاريخ اليوم / القبض</label><input id="pd" type="date" value="${today()}"></div><div><label>الفوج</label><select onchange="emciaChangePaymentGroup(this.value)"><option value="">— اختر فوجا —</option>${opts(availableGroups,gid)}</select></div><div><label>المتعلم</label><select id="ps" onchange="emciaSelectPaymentStudent()"><option value="">— اختر متعلما —</option>${opts(eligible)}</select></div><div><label>البحث باسم المتعلم</label><input id="paymentStudentSearch" placeholder="اكتب الاسم" value="${esc(window.emciaPaymentSearch||'')}" autocomplete="off" oninput="emciaFilterPaymentStudents()" style="margin-bottom:6px"></div><div id="regularPaymentBox" style="display:${mode==="session"?"none":"grid"}"><div><label>شهر الاستحقاق</label><input id="pam" type="month" value="${nowMonth()}" onchange="emciaSettlementPanel()"></div><div><label>تاريخ الاستحقاق</label><input type="date" id="pDue" dir="ltr"><button type="button" class="secondary" style="font-size:12px;padding:4px;min-height:28px;margin-top:4px" onclick="const field=this.previousElementSibling;field.value=field.defaultValue">${LANG==='fr'?'Date automatique':LANG==='en'?'Automatic date':'التاريخ التلقائي'}</button></div><div><label>المبلغ المؤدى فعلياً</label><input id="pa" type="number" placeholder="المبلغ المقبوض"></div><div><label>رقم التوصيل</label><input id="preceipt" placeholder="مثال: 125 أو 125/1"></div><div><label for="pty">نوع الأداء</label><select id="pty" onchange="if(this.value==='extra')emciaChangePaymentMode('extra');else toggleCompositePayment()"><option value="payment">أداء شهري</option><option value="partial">أداء جزئي</option><option value="settlement">تسوية</option><option value="composite">أداء مركب</option><option value="arrears">متأخرات</option><option value="extra">المداخيل الإضافية للمتعلم</option></select></div><div><label>طريقة الأداء</label><select id="pmethod" onchange="togglePaymentReference()"><option value="cash" selected>نقداً</option><option value="transfer">تحويل بنكي</option><option value="cheque">شيك</option><option value="other">أخرى</option></select></div><div id="prefWrap" style="display:none"><label>مرجع العملية</label><input id="pref" placeholder="مرجع التحويل / الشيك / العملية"></div><div id="pSettlement" class="card" hidden></div><div id="pcompWrap" style="display:none"><label>توزيع مبلغ التوصيل على الأشهر</label><div id="pcompRows"></div><button type="button" class="secondary" onclick="addCompositeRow()">+ إضافة شهر</button><div id="pcompSummary" class="muted" style="margin-top:8px"></div></div><div><label for="pnote">ملاحظة</label><input id="pnote" placeholder="ملاحظة"></div><button id="paymentSubmit" onclick="addPayment()">تسجيل الأداء</button><details id="paymentReceiptHelp"><summary>إرشادات التوصيل المشترك</summary><p>سجّل حصة كل متعلم فقط، مع لاحقة مختلفة للرقم: 125/1، 125/2. لا تكرر المبلغ الإجمالي.</p></details></div></div><div id="sessionPaymentBox" class="card" style="display:${mode==="session"?"block":"none"}"><h3>دفعات الحصص</h3><p class="muted">سجل مستقل للمبالغ المقبوضة فعلياً. تظهر المقبوضات في التقارير والصندوق، وتُوزّع حصص الأستاذ والمؤسسة بعد إنجاز الحصة وتحصيل مقابلها. المبلغ المسبق يبقى رصيداً للمتعلم.</p><div class="row"><div><label>المبلغ المقبوض</label><input id="spa" type="number" min="0.01" step="0.01"></div><div><label>تاريخ القبض</label><input id="spd" type="date" value="${today()}"></div><div><label>رقم التوصيل</label><input id="spr"></div><div><label>نوع الدفعة</label><select id="spt"><option value="instant">فوري</option><option value="advance">مسبق</option><option value="later">لاحق</option></select></div><div><label>طريقة الأداء</label><select id="spmethod"><option value="cash">نقداً</option><option value="transfer">تحويل بنكي</option><option value="cheque">شيك</option><option value="other">أخرى</option></select></div><div><label>ملاحظة</label><input id="spnote"></div><button type="button" onclick="emciaAddSessionPayment()">حفظ دفعة الحصص</button></div><div id="sessionPaymentSummary" class="muted"></div><div id="sessionPaymentHistory"></div></div><div class="muted">شهر دخول المال إلى الميزانية يُستخرج تلقائياً من تاريخ الأداء الفعلي. شهر الاستحقاق = الشهر الذي يغطيه الأداء. التخفيض النشط لذلك الشهر يُحتسب تلقائياً عند توزيع حصة الأستاذ والمؤسسة.</div>`}</div>
  <div class="card"><h3>سجل الأداءات</h3><div class="row"><div><label for="paymentHistoryMonth">شهر الاستحقاق</label><input id="paymentHistoryMonth" type="month" value="${esc(window.emciaPaymentHistoryMonth??emciaLocalDay().slice(0,7))}" onchange="window.emciaPaymentHistoryMonth=this.value;emciaFilterPaymentHistory()"><button type="button" class="secondary" onclick="window.emciaPaymentHistoryMonth='';document.getElementById('paymentHistoryMonth').value='';emciaFilterPaymentHistory()">جميع الأشهر</button></div><div><label>البحث باسم المتعلم</label><input id="paymentHistorySearch" placeholder="اسم المتعلم" oninput="emciaFilterPaymentHistory()"></div><div><label>الفوج</label><select id="paymentHistoryGroup" onchange="emciaFilterPaymentHistory()"><option value="">جميع الأفواج</option>${opts(db.g,"")}</select></div></div><div style="overflow-x:auto"><table id="unifiedPayments"><tr><th>التاريخ</th><th>المتعلم</th><th>الفوج</th><th>النظام</th><th>المبلغ</th><th>رقم التوصيل</th><th>طريقة الأداء</th><th>الاستحقاق / النوع</th><th>إجراء</th></tr>${emciaUnifiedPaymentRows()}</table></div><p class="muted">دفعات الحصص مدرجة في المقبوضات المالية، وتوزيعها مرتبط بالحصص المنجزة. عدد الدفعات المسجلة بالحصة: ${db.sp.length}.</p></div>`;
  emciaFilterPaymentHistory();
  if(mode==="extra")emciaExtraSelect();
@@ -3295,7 +3319,7 @@ function toggleCompositePayment(){
 function addCompositeRow(month=""){
  let box=$("#pcompRows");if(!box)return;
  let row=document.createElement("div");row.className="row composite-row";row.style.marginBottom="6px";
- row.innerHTML=`<div><label>شهر الاستحقاق</label><input class="pcmonth" type="month" value="${esc(month)}" onchange="compositeSummary()"></div><div><label>المبلغ المخصص</label><input class="pcamount" type="number" step="0.01" min="0" oninput="compositeSummary()"></div><div style="align-self:end"><button type="button" class="danger" onclick="this.closest('.composite-row').remove();compositeSummary()">حذف</button></div>`;
+ row.innerHTML=`<div><label>شهر الاستحقاق</label><input class="pcmonth" type="month" value="${esc(month)}" onchange="compositeSummary()"></div><div><label>تاريخ الاستحقاق</label><input class="pcdue" type="date" dir="ltr"><button type="button" class="secondary" style="font-size:12px;padding:4px;min-height:28px;margin-top:4px" onclick="const field=this.previousElementSibling;field.value=field.defaultValue">${LANG==='fr'?'Date automatique':LANG==='en'?'Automatic date':'التاريخ التلقائي'}</button></div><div><label>المبلغ المخصص</label><input class="pcamount" type="number" step="0.01" min="0" oninput="compositeSummary()"></div><div style="align-self:end"><button type="button" class="danger" onclick="this.closest('.composite-row').remove();compositeSummary()">حذف</button></div>`;
  box.appendChild(row);compositeSummary()
 }
 function compositeAllocations(){
@@ -3327,6 +3351,7 @@ function addPayment(){
  if(!/^\d{4}-\d{2}$/.test(am)||!emciaValidDate($('#pd').value))return alert('حدد شهر الاستحقاق وتاريخ الأداء الصحيحين');
  const en=enrollmentFor(sid,gid,am);
  if(!en||en.billingMode==='session')return alert('التسجيل الشهري غير موجود');
+ const receiptDueDates=emciaEntryDates();if(!receiptDueDates)return;
  const months=allocations||[{month:am,amount:a}];
  if(months.some(x=>!emciaEnrollmentMonth(emciaBillingEnrollment(db.e,sid,gid,x.month),x.month)))return alert('لا يمكن تسجيل استحقاق خارج فترة دراسة المتعلم. راجع تاريخ البداية أو التوقف.');
  if(type==='settlement'){
@@ -3338,7 +3363,7 @@ function addPayment(){
  }
  let currentAmount=type==="composite"?(allocations.find(x=>x.month===am)?.amount||0):a;
  let sp=paymentSplit(sid,gid,currentAmount,am);
- db.p.push({id:uid(),sid,gid,enrollmentId:en.id,settlementId:type==="settlement"?en.monthlySettlements.find(x=>x.month===am)?.id:null,a,d:type==="composite"?0:sp.teacher,e:type==="composite"?0:sp.emcia,date:$("#pd").value||today(),receiptMonth:($("#pd").value||today()).slice(0,7),allocMonth:am,type,note:$("#pnote").value,receiptNo:receipt,method,paymentRef:ref,createdAt:new Date().toISOString(),allocations:allocations||null,discount:type==="composite"?0:sp.discount,discountTeacher:type==="composite"?0:sp.discountTeacher,discountEmcia:type==="composite"?0:sp.discountEmcia,dueAfterDiscount:type==="composite"?0:sp.due});
+ db.p.push({...(Object.keys(receiptDueDates).length?{receiptDueDates}:{}),id:uid(),sid,gid,enrollmentId:en.id,settlementId:type==="settlement"?en.monthlySettlements.find(x=>x.month===am)?.id:null,a,d:type==="composite"?0:sp.teacher,e:type==="composite"?0:sp.emcia,date:$("#pd").value||today(),receiptMonth:($("#pd").value||today()).slice(0,7),allocMonth:am,type,note:$("#pnote").value,receiptNo:receipt,method,paymentRef:ref,createdAt:new Date().toISOString(),allocations:allocations||null,discount:type==="composite"?0:sp.discount,discountTeacher:type==="composite"?0:sp.discountTeacher,discountEmcia:type==="composite"?0:sp.discountEmcia,dueAfterDiscount:type==="composite"?0:sp.due});
  save();payments()
 }
 function editPayment(id){

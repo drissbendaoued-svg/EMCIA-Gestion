@@ -230,6 +230,23 @@ assert.ok(w.eval("scheduleConflict({...db.sch[0],start:'15:00',end:'16:00'},'m1'
   assert.equal(d.querySelector('#paymentReceiptHelp').open,false);
   w.eval("window.emciaPaymentMode='session';emciaSessionPaymentSelection()");assert.equal(d.querySelector('#regularPaymentBox').style.display,'none');
   w.eval("window.emciaPaymentMode='monthly';emciaSessionPaymentSelection()");assert.equal(d.querySelector('#regularPaymentBox').style.display,'grid');
+  seed(make());
+  w.eval("window.pg='g1';window.emciaPaymentMode='monthly';payments()");
+  const payField=id=>d.getElementById(id);
+  payField('ps').value='s1';payField('pam').value='2026-12';w.emciaSelectPaymentStudent();
+  assert.equal(payField('pDue').readOnly,false);assert.equal(payField('pDue').value,'2026-12-01');
+  payField('pDue').value='2026-11-27';payField('pa').value='200';payField('pd').value='2026-11-25';payField('preceipt').value='early-date';
+  w.addPayment();
+  assert.equal(w.eval("emciaReviewRows()[0].dates.due"),'2026-11-27');
+  assert.equal(w.eval("db.p[0].date"),'2026-11-25');assert.equal(w.eval("db.p[0].allocMonth"),'2026-12');
+  payField('ps').value='s1';payField('pam').value='2026-11';payField('pty').value='composite';w.toggleCompositePayment();
+  const boxes=d.querySelectorAll('#pcompRows .composite-row');
+  boxes[1].querySelector('.pcmonth').value='2026-12';w.compositeSummary();
+  boxes[1].querySelector('.pcdue').value='2026-11-29';
+  boxes.forEach(row=>row.querySelector('.pcamount').value='100');w.compositeSummary();
+  payField('pa').value='200';payField('pd').value='2026-11-26';payField('preceipt').value='two-dates';w.addPayment();
+  assert.equal(w.eval("db.p[1].receiptDueDates['2026-12']"),'2026-11-29');
+  assert.equal(w.eval("db.p[1].receiptDueDates['2026-11']"),undefined);
   // Lesson-based monthly agreement is separate from actual cash, limited to its month.
   data=make();data.e[0].start='2026-11-10';seed(data);
   w.eval("window.pg='g1';window.emciaPaymentMode='monthly';payments()");d.querySelector('#ps').value='s1';d.querySelector('#pty').value='settlement';w.toggleCompositePayment();
