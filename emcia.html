@@ -5,7 +5,7 @@
 <title>EMCIA Gestion</title>
 <script src="./emcia-translations.js"></script>
 <script src="./emcia-i18n.js"></script>
-<meta name="emcia-release" content="2026.12.26.4">
+<meta name="emcia-release" content="2026.12.26.5">
 <meta name="application-name" content="EMCIA Gestion">
 <meta name="apple-mobile-web-app-title" content="EMCIA Gestion">
 <meta name="theme-color" content="#102a43">
@@ -846,7 +846,7 @@ main .page:not(#workspace):not(#home) textarea:focus-visible{outline:2px solid #
 <summary id="emcia-sync-indicator" data-sync-state="pending" aria-label="حالة الاتصال والمزامنة"><span aria-hidden="true"></span></summary>
 <div id="emcia-cloud-detail" aria-hidden="true"></div>
 </details>
-<button type="button" data-emcia-untranslated id="emcia-release" dir="ltr">2026.12.26.4</button>
+<button type="button" data-emcia-untranslated id="emcia-release" dir="ltr">2026.12.26.5</button>
 <span id="emcia-cloud-status" class="emcia-visually-hidden" role="status" aria-live="polite"></span>
 </div>
 </header>
@@ -2119,14 +2119,14 @@ function emciaSettlementPanel(){
  if(!e||!m){host.innerHTML='<p>اختر المتعلم وشهر الاستحقاق أولاً.</p>';return}
  const old=e.monthlySettlements?.find(x=>x.month===m),from=old?.from||[m+'-01',e.start||''].sort().at(-1),to=old?.to||(e.end&&e.end<emciaMonthEnd(m)?e.end:emciaMonthEnd(m));
  const total=emciaScheduledCount(e.gid,m+'-01',emciaMonthEnd(m)),count=old?.count??emciaScheduledCount(e.gid,from,to),regular=emciaMonthlyTerms(g,{...e,monthlySettlements:[]},m).regular;
- host.innerHTML=`<h4>تسوية الشهر حسب الحصص</h4><div class="row"><div><label>من</label><input id="settleFrom" type="date" value="${esc(from)}" onchange="emciaSettlementDates()"></div><div><label>إلى (مشمول)</label><input id="settleTo" type="date" value="${esc(to)}" onchange="emciaSettlementDates()"></div><div><label>حصص الفترة المحتسبة</label><input id="settleCount" type="number" min="0" step="1" value="${count}" oninput="emciaSettlementPreview()"></div><div><label>طريقة حساب الحصة</label><select id="settleMethod" onchange="emciaSettlementPreview()"><option value="ratio">واجب الشهر ÷ عدد الحصص</option><option value="fixed" ${old?.method==="fixed"||old&&!old.method||!total?"selected":""}>ثمن ثابت للحصة</option></select></div><div><label>عدد حصص الشهر</label><input id="settleTotal" type="number" min="1" step="1" value="${old?.total||total}" oninput="emciaSettlementPreview()"></div><div><label>ثمن الحصة قبل التخفيض</label><input id="settleUnit" type="number" min="0" step="any" value="${old?.unitPrice??(total?regular/total:'')}" oninput="emciaSettlementPreview()"></div></div><p class="muted">واجب الشهر ${regular} درهم. تُحتسب الأيام 1 إلى 28 فقط. يُقرّب مجموع التسوية بعد التخفيض لأقرب درهم. يبدأ الاستحقاق يوم 1 من الشهر الموالي.</p><div id="settlePreview" aria-live="polite"></div><button type="button" class="secondary" onclick="emciaUseSettlementAmount()">اعتماد المبلغ المتبقي المقترح</button><button type="button" class="secondary" onclick="emciaSaveBillingAgreement()">حفظ التسوية دون قبض جديد</button>`;
+ host.innerHTML=`<h4>تسوية الشهر حسب الحصص</h4><div class="row"><div><label>من</label><input id="settleFrom" type="date" value="${esc(from)}" onchange="emciaSettlementDates()"></div><div><label>إلى (مشمول)</label><input id="settleTo" type="date" value="${esc(to)}" onchange="emciaSettlementDates()"></div><div><label>حصص الفترة المحتسبة</label><input id="settleCount" type="number" min="0" step="1" value="${count}" oninput="emciaSettlementPreview()"></div><div><label>طريقة حساب الحصة</label><select id="settleMethod" onchange="emciaSettlementPreview()"><option value="ratio">واجب الشهر ÷ عدد الحصص</option><option value="fixed" ${old?.method==="fixed"||old&&!old.method||!total?"selected":""}>ثمن ثابت للحصة</option></select></div><div><label>عدد حصص الشهر</label><input id="settleTotal" type="number" min="1" step="1" value="${old?.total||total}" oninput="emciaSettlementPreview()"></div><div><label>ثمن الحصة قبل التخفيض</label><input id="settleUnit" type="number" min="0" step="any" value="${old?.unitPrice??(total?regular/total:'')}" oninput="document.getElementById('settleMethod').value='fixed';emciaSettlementPreview()"></div></div><p class="muted">واجب الشهر ${regular} درهم. تُحتسب الأيام 1 إلى 28 فقط. يُقرّب مجموع التسوية بعد التخفيض لأقرب درهم. يبدأ الاستحقاق يوم 1 من الشهر الموالي.</p><label for="settleFinal">المجموع المتفق عليه بعد التخفيض (درهم)</label><input type="number" min="1" step="1" id="settleFinal" placeholder="مثلاً 55 أو 40" oninput="emciaSettlementPreview(true)"><p class="muted">أدخل مجموع الفترة شاملاً ما سبق أداؤه. لتعديل ثمن الحصة مباشرة اكتب في خانته. للرجوع للحساب التلقائي اختر واجب الشهر ÷ عدد الحصص.</p><div id="settlePreview" aria-live="polite"></div><button type="button" class="secondary" onclick="emciaUseSettlementAmount()">اعتماد المبلغ المتبقي المقترح</button><button type="button" class="secondary" onclick="emciaSaveBillingAgreement()">حفظ التسوية دون قبض جديد</button>`;
  emciaSettlementPreview();
 }
 function emciaSettlementDates(){const e=enrollmentFor($('#ps').value,window.pg,$('#pam').value);if(!e)return;const f=$('#settleFrom').value,t=$('#settleTo').value;if(emciaValidDate(f)&&emciaValidDate(t)&&f<=t)$('#settleCount').value=emciaScheduledCount(e.gid,f,t);emciaSettlementPreview()}
 function emciaSettlementDraft(){
  const m=$('#pam')?.value,sid=$('#ps')?.value,e=enrollmentFor(sid,window.pg,m),from=$('#settleFrom')?.value,to=$('#settleTo')?.value,count=$('#settleCount')?.valueAsNumber;
  const method=$('#settleMethod').value,ratio=method==='ratio',total=$('#settleTotal').valueAsNumber;
- const unit=$('#settleUnit');unit.readOnly=ratio;$('#settleTotal').disabled=!ratio;
+ const unit=$('#settleUnit');unit.readOnly=false;$('#settleTotal').disabled=!ratio;
  const regular=emciaMonthlyTerms(by(db.g,window.pg),e,m).regular;
  const unitPrice=ratio?regular/total:unit.valueAsNumber;
  if(ratio)unit.value=Number.isFinite(unitPrice)?+unitPrice.toFixed(4):'';
@@ -2134,6 +2134,15 @@ function emciaSettlementDraft(){
  if(!e||!emciaEnrollmentMonth(e,m)||!emciaValidDate(from)||!emciaValidDate(to)||from>to||from.slice(0,7)!==m||to.slice(0,7)!==m||from<e.start||e.end&&to>e.end||!Number.isInteger(count)||count<0||count>200||!Number.isFinite(unitPrice)||unitPrice<=0)return null;
  const agreement={id:e.monthlySettlements?.find(x=>x.month===m)?.id||uid(),month:m,from,to,count,unitPrice,method,total:ratio?total:null,roundMAD:true,updatedAt:new Date().toISOString()};
  const temp={...e,monthlySettlements:[...(e.monthlySettlements||[]).filter(x=>x.month!==m),agreement]},split=emciaPaymentSplitCore(by(db.g,e.gid),temp,0,m);
+ const field=$('#settleFinal');
+ if(field&&(field.value!==''||field.validity.badInput)){
+  const target=field.valueAsNumber,net=split.base-split.discount;
+  if(!Number.isSafeInteger(target)||target<1||!(net>0)||!count)return null;
+  agreement.unitPrice=unitPrice*target/net;
+  agreement.method='fixed';agreement.total=null;
+  Object.assign(split,emciaPaymentSplitCore(by(db.g,e.gid),temp,0,m));
+  if(split.due!==target)return null;
+ }
  const paid=db.p.filter(p=>p.sid===sid&&p.gid===e.gid&&!p.voidedAt&&!p.cancelledAt).reduce((sum,p)=>sum+allocatedAmountForMonth(p,m)*(p.netAfterRefund!=null&&+p.a>0?p.netAfterRefund/p.a:1),0);
  return {e,agreement,split,paid,remaining:Math.max(0,Math.round((split.due-paid)*100)/100)};
 }
@@ -2143,7 +2152,7 @@ function emciaSaveBillingAgreement(){
  if(emciaApprovedMonthlyDue(x.e,x.agreement.month)!==null)return alert('توجد تسوية استثنائية مرتبطة بهذا الشهر؛ راجعها أولاً.');
  x.e.monthlySettlements=[...(x.e.monthlySettlements||[]).filter(a=>a.month!==x.agreement.month),x.agreement];save();emciaSettlementPanel();alert('حُفظ استحقاق التسوية دون تسجيل أي مبلغ مقبوض جديد.');
 }
-function emciaSettlementPreview(){const h=$('#settlePreview');if(!h)return;const x=emciaSettlementDraft();h.textContent=x?`المستحق بعد التخفيض: ${money(x.split.due)} — المؤدى سابقاً: ${money(x.paid)} — المتبقي: ${money(x.remaining)}`:'راجع الفترة وعدد الحصص وثمن الحصة؛ يجب أن تكون داخل شهر الاستحقاق وفترة التسجيل.'}
+function emciaSettlementPreview(editing=false){const field=$("#settleFinal");const reset=field?.value&&!editing;if(reset)field.value="";const h=$('#settlePreview');if(!h)return;const x=emciaSettlementDraft();if(editing||reset)$("#pa").value=x?String(x.remaining):"";h.textContent=x?`المستحق بعد التخفيض: ${money(x.split.due)} — المؤدى سابقاً: ${money(x.paid)} — المتبقي: ${money(x.remaining)}`:'راجع المجموع (دراهم صحيحة موجبة) والفترة وعدد الحصص وثمن الحصة؛ يجب أن تكون داخل شهر الاستحقاق وفترة التسجيل.'}
 function emciaUseSettlementAmount(){const x=emciaSettlementDraft();if(x)$('#pa').value=String(x.remaining)}
 
 function emciaEditRegistrationDetails(id){
