@@ -5,7 +5,7 @@
 <title>EMCIA Gestion</title>
 <script src="./emcia-translations.js"></script>
 <script src="./emcia-i18n.js"></script>
-<meta name="emcia-release" content="2026.12.26.8">
+<meta name="emcia-release" content="2026.12.28.1">
 <meta name="application-name" content="EMCIA Gestion">
 <meta name="apple-mobile-web-app-title" content="EMCIA Gestion">
 <meta name="theme-color" content="#102a43">
@@ -846,7 +846,7 @@ main .page:not(#workspace):not(#home) textarea:focus-visible{outline:2px solid #
 <summary id="emcia-sync-indicator" data-sync-state="pending" aria-label="حالة الاتصال والمزامنة"><span aria-hidden="true"></span></summary>
 <div id="emcia-cloud-detail" aria-hidden="true"></div>
 </details>
-<button type="button" data-emcia-untranslated id="emcia-release" dir="ltr">2026.12.26.8</button>
+<button type="button" data-emcia-untranslated id="emcia-release" dir="ltr">2026.12.28.1</button>
 <span id="emcia-cloud-status" class="emcia-visually-hidden" role="status" aria-live="polite"></span>
 </div>
 </header>
@@ -3857,15 +3857,67 @@ function rcDirectPrint(){
    setTimeout(()=>{try{frame.remove()}catch(e){}},1000);
  },250);
 }
-function rcExportPDF(){
- if(!emciaGuardReport($("#rcType")?.value))return;
- if($("#rcType")?.value==="executive"&&!emciaCanViewManagement()){alert("هذا التقرير متاح للمدير والمحاسب فقط.");return} if(!($("#rcType")?.value)){alert("اختر نوع التقرير أولاً.");return;} if(["inactiveStudents","executive","monthly","studentAccounts","financial","attendance"].includes($("#rcType").value)){rcDirectPrint();return;}
- let paper=document.querySelector("#rcPreview .rc-paper");if(!paper){if(rcBuildReport()===false)return;}
-
- paper=document.querySelector("#rcPreview .rc-paper");if(!paper){alert("اعرض التقرير أولاً.");return}
- let title=(paper.querySelector("h2")?paper.querySelector("h2").textContent:"تقرير EMCIA");
- let doc=`<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><style>body{font-family:Arial,Tahoma,sans-serif;padding:20px;color:#111}h1,h2{text-align:center}table{width:100%;border-collapse:collapse}th,td{border:1px solid #777;padding:7px;text-align:right}th{background:#eee}</style></head><body>${paper.outerHTML}</body></html>`;
- rcDownload(new Blob([doc],{type:"text/html;charset=utf-8"}),rcFileBase()+".html")
+function rcPdfPages(images,wide){
+ const parts=[],offset=[0],encoder=new TextEncoder(),W=wide?842:595,H=wide?595:842;
+ let size=0;
+ function put(v){const data=typeof v==="string"?encoder.encode(v):v;parts.push(data);size+=data.length}
+ function obj(n,s){offset[n]=size;put(n+" 0 obj\n"+s+"\nendobj\n")}
+ put("%PDF-1.4\n");
+ obj(1,"<< /Type /Catalog /Pages 2 0 R >>");
+ obj(2,"<< /Type /Pages /Count "+images.length+" /Kids ["+images.map((_,i)=>(3+3*i)+" 0 R").join(" ")+"] >>");
+ images.forEach(({bytes,w,h},i)=>{
+  const id=3+i*3,cmd="q "+W+" 0 0 "+H+" 0 0 cm /Im Do Q\n";
+  obj(id,"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 "+W+" "+H+"] /Resources << /XObject << /Im "+(id+2)+" 0 R >> >> /Contents "+(id+1)+" 0 R >>");
+  obj(id+1,"<< /Length "+cmd.length+" >>\nstream\n"+cmd+"endstream");
+  offset[id+2]=size;put((id+2)+" 0 obj\n<< /Type /XObject /Subtype /Image /Width "+w+" /Height "+h+" /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length "+bytes.length+" >>\nstream\n");put(bytes);put("\nendstream\nendobj\n");
+ });
+ const start=size;
+ put("xref\n0 "+offset.length+"\n0000000000 65535 f \n");
+ for(const n of offset.slice(1))put(String(n).padStart(10,"0")+" 00000 n \n");
+ put("trailer\n<< /Size "+offset.length+" /Root 1 0 R >>\nstartxref\n"+start+"\n%%EOF\n");
+ return new Blob(parts,{type:"application/pdf"});
+}
+async function rcTeacherPDF(paper,wide){
+ const frame=document.createElement("iframe"),W=wide?1123:794,H=wide?794:1123,width=W-80;
+ frame.style.cssText="position:fixed;left:-20000px;top:0;border:0;width:"+width+"px;height:"+H+"px";
+ document.body.appendChild(frame);
+ try{
+  const doc=frame.contentDocument,root=doc.createElement("div");
+  doc.body.style.margin="0";root.dir=LANG==="ar"?"rtl":"ltr";
+  root.style.cssText="width:"+width+"px;display:flow-root;background:white;color:#111;font:12px Arial,Tahoma,sans-serif";
+  root.innerHTML="<style>table{border-collapse:collapse;width:100%;margin:10px 0}td,th{padding:5px;border:1px solid #bbb;overflow-wrap:anywhere}th{background:#eee}h3{font-size:14px}</style>"+paper.innerHTML;
+  doc.body.appendChild(root);
+  for(const img of root.querySelectorAll("img")){
+   img.removeAttribute("onerror");
+   try{await img.decode();const c=document.createElement("canvas");c.width=c.height=180;c.getContext("2d").drawImage(img,0,0,180,180);img.src=c.toDataURL();await img.decode()}catch{img.remove()}
+  }
+  await doc.fonts.ready;
+  const blocks=Array.from(root.querySelectorAll("tr,h2,h3,p,.teacher-signature,.teacher-total,.rc-executive-header"),el=>el.getBoundingClientRect());
+  const height=root.scrollHeight,xml=new XMLSerializer().serializeToString(root),pages=[];
+  for(let y=0;y<height;){
+   let end=Math.min(height,y+H-88);
+   for(const b of blocks)if(b.top>y+2&&b.top<end&&b.bottom>end)end=Math.floor(b.top);
+   const svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+width*2+'" height="'+(end-y)*2+'" viewBox="0 '+y+' '+width+' '+(end-y)+'"><foreignObject width="'+width+'" height="'+height+'">'+xml+'</foreignObject></svg>';
+   const image=new Image();image.src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(svg);await image.decode();
+   const canvas=document.createElement("canvas");canvas.width=W*2;canvas.height=H*2;
+   const ctx=canvas.getContext("2d");ctx.fillStyle="white";ctx.fillRect(0,0,W*2,H*2);ctx.drawImage(image,80,80);
+   ctx.fillStyle="#555";ctx.font="22px Arial";ctx.textAlign="center";ctx.fillText(String(pages.length+1),W,2*H-32);
+   const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/jpeg",0.95));
+   pages.push({bytes:new Uint8Array(await blob.arrayBuffer()),w:canvas.width,h:canvas.height});y=end;
+  }
+  if(!pages.length)throw Error("Empty report");
+  return rcPdfPages(pages,wide);
+ }finally{frame.remove()}
+}
+async function rcExportPDF(){
+ const type=$("#rcType")?.value;
+ if(!type||!emciaGuardReport(type)||rcBuildReport()===false)return;
+ const paper=document.querySelector("#rcPreview .rc-paper");
+ if(!paper)return alert("اعرض التقرير أولاً.");
+ if(!["teacher","teacherDetailed"].includes(type))return rcDirectPrint();
+ const name=rcFileBase()+".pdf";
+ try{rcDownload(await rcTeacherPDF(paper,type==="teacherDetailed"),name)}
+ catch(err){console.warn("PDF export",err);alert("تعذر التحميل المباشر. اختر حفظ بصيغة PDF من نافذة الطباعة.");rcDirectPrint()}
 }
 function rcExportExcel(){
  if(!emciaGuardReport($("#rcType")?.value))return;
