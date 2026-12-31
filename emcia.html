@@ -5,7 +5,7 @@
 <title>EMCIA Gestion</title>
 <script src="./emcia-translations.js"></script>
 <script src="./emcia-i18n.js"></script>
-<meta name="emcia-release" content="2026.12.31.22">
+<meta name="emcia-release" content="2026.12.31.23">
 <meta name="application-name" content="EMCIA Gestion">
 <meta name="apple-mobile-web-app-title" content="EMCIA Gestion">
 <meta name="theme-color" content="#102a43">
@@ -858,7 +858,7 @@ main .page:not(#workspace):not(#home) textarea:focus-visible{outline:2px solid #
 <summary id="emcia-sync-indicator" data-sync-state="pending" aria-label="حالة الاتصال والمزامنة"><span aria-hidden="true"></span></summary>
 <div id="emcia-cloud-detail" aria-hidden="true"></div>
 </details>
-<button type="button" data-emcia-untranslated id="emcia-release" dir="ltr">2026.12.31.22</button>
+<button type="button" data-emcia-untranslated id="emcia-release" dir="ltr">2026.12.31.23</button>
 <span id="emcia-cloud-status" class="emcia-visually-hidden" role="status" aria-live="polite"></span>
 </div>
 </header>
@@ -1179,7 +1179,7 @@ function emciaFinanceReviewPlaceholder(){
  const select=(id,items,value,label)=>'<select id="'+id+'" onchange="emciaReviewFilter()"><option value="">'+label+'</option>'+items.map(x=>'<option value="'+emciaReviewEsc(x.id)+'" '+(value===x.id?'selected':'')+'>'+emciaReviewEsc(x.n)+'</option>').join("")+'</select>';
  const stat=x=>({confirmed:"مؤكد",changed:"إعادة مراجعة",pending:"غير مراجع",returned:"أُرجع للتصحيح",corrected:"جاهز للإرسال",resubmitted:"أعيد للمراجعة"})[status(x)]||"غير مراجع";
  el.innerHTML='<div class="card emcia-review-panel"><h3>مراجعة التواصيل</h3><p class="muted">للمراجعة والتأكيد فقط. التصحيحات المالية تتم حصرياً من سجل الأداء والتسبيق؛ والتأكيد لا يغير المقبوضات أو مستحقات الأساتذة.</p>'+
- '<div class="emcia-review-summary"><div><b>'+rows.length+'</b><small>التواصيل</small></div><div><b>'+confirmed+'</b><small>المؤكدة</small></div><div><b>'+pending+'</b><small>غير المراجعة</small></div><div><b>'+changed+'</b><small>إعادة مراجعة</small></div></div>'+
+ '<div class="emcia-review-summary"><div data-fin-tone="blue"><b>'+rows.length+'</b><small>التواصيل</small></div><div data-fin-tone="green"><b>'+confirmed+'</b><small>المؤكدة</small></div><div data-fin-tone="orange"><b>'+pending+'</b><small>غير المراجعة</small></div><div data-fin-tone="red"><b>'+changed+'</b><small>إعادة مراجعة</small></div></div>'+
  '<p style="font-weight:700">تصحيحات أرسلتها الكاتبة للمراجعة: <span style="background:#d97706;color:#fff;border-radius:18px;padding:2px 10px">'+resubmittedCount+'</span></p>'+
  '<p class="emcia-review-total">مجموع المقبوضات المعروضة: <b>'+money(total)+'</b></p>'+
  '<div class="emcia-review-filters"><div><label>شهر التحصيل</label><input id="reviewMonth" type="month" value="'+emciaReviewEsc(m)+'" onchange="emciaReviewFilter()"></div><div><label>الأستاذ</label>'+select("reviewTeacher",teachers,tid,"جميع الأساتذة")+'</div><div><label>الفوج</label>'+select("reviewGroup",groups,gid,"جميع الأفواج")+'</div><div><label>حالة المراجعة</label><select id="reviewStatus" onchange="emciaReviewFilter()"><option value="all">الكل</option><option value="pending" '+(state==="pending"?"selected":"")+'>غير مراجع</option><option value="confirmed" '+(state==="confirmed"?"selected":"")+'>مؤكد</option><option value="changed" '+(state==="changed"?"selected":"")+'>يحتاج إعادة مراجعة</option><option value="returned" '+(state==="returned"?"selected":"")+'>أُرجع للتصحيح</option><option value="corrected" '+(state==="corrected"?"selected":"")+'>جاهز للإرسال</option><option value="resubmitted" '+(state==="resubmitted"?"selected":"")+'>أعيد للمراجعة</option></select></div></div>'+
@@ -3142,6 +3142,29 @@ function emciaSessionBalance(sid,gid,asOf=today()){
 }
 
 
+// Only explicit, consecutive monthly transfers with the same charge share an alert.
+function emciaTransferTargets(asOf){
+ const links=new Map(),byId=new Map(db.e.map(e=>[e.id,e]));
+ for(const e of db.e){
+  if(!e.transferredTo||!e.end||e.billingMode==='session')continue;
+  const next=byId.get(e.transferredTo),m=e.end.slice(0,7);
+  if(!next||next.transferredFrom!==e.id||next.sid!==e.sid||next.billingMode==='session'||!next.start||next.start>asOf||next.start.slice(0,7)!==m||emciaDayBeforeTransfer(next.start)!==e.end)continue;
+  if(e.monthlySettlements?.some(x=>x.month===m)||next.monthlySettlements?.some(x=>x.month===m))continue;
+  const due=dueForEnrollmentMonth(e,m);
+  if(!due||due!==dueForEnrollmentMonth(next,m))continue;
+  links.set(JSON.stringify([e.sid,e.gid,m]),next.gid);
+ }
+ return (sid,gid,m)=>{
+  let target=gid;const seen=new Set();
+  while(!seen.has(target)){
+   seen.add(target);
+   const next=links.get(JSON.stringify([sid,target,m]));
+   if(!next)return target;
+   target=next;
+  }
+  return gid;
+ };
+}
 /* Unified read model. Receipts are cash once; recognition records carry earned shares only. */
 function emciaAccountRows(month="",options={}){
  // Refresh legacy receipt shares in memory before producing the statement.
@@ -3151,6 +3174,7 @@ function emciaAccountRows(month="",options={}){
  const cashPeriod=d=>!!d&&d<=cutoff&&inPeriod(d.slice(0,7));
  const paymentCutoff=options.arrearsAsOf?asOf:cutoff;
  const ledger=emciaSessionLedger(paymentCutoff),map=new Map();
+ const target=options.arrearsAsOf?emciaTransferTargets(asOf):null;
  const get=(sid,gid,mode)=>{
   const key=JSON.stringify([sid,gid,mode]);
   if(!map.has(key))map.set(key,{sid,gid,mode,ids:[],due:0,paid:0,cash:0,debt:0,credit:0,teacher:0,emcia:0,teacherDiscount:0,lessons:0,details:[]});
@@ -3161,13 +3185,15 @@ function emciaAccountRows(month="",options={}){
  db.e.filter(e=>eligible(e.sid,e.gid)&&emciaBillingHistory(e)&&(!e.start||e.start<=cutoff)).forEach(e=>{
   const mode=e.billingMode==="session"?"session":"monthly",r=get(e.sid,e.gid,mode);r.ids.push(e.id);
   if(mode==="monthly")monthRange(e.start,month||nowMonth()).filter(inPeriod).forEach(mm=>{
+   if(target&&target(e.sid,e.gid,mm)!==e.gid)return;
    const due=dueForEnrollmentMonth(e,mm);if(!due)return;
    let line=r.details.find(x=>x.mm===mm);if(!line)r.details.push(line={mm,due:0,paid:0,rem:0});line.due+=due;
   });
  });
  db.p.forEach(p=>{
   const sid=p.sid||by(db.e,p.eid)?.sid,gid=p.gid||by(db.e,p.eid)?.gid;
-  if(!eligible(sid,gid))return;
+  if(!eligible(sid,gid)&&!(target&&matches(sid,gid)))return;
+  if(target&&(p.voidedAt||p.cancelledAt))return;
   if((p.date||"")>paymentCutoff)return;
   const r=get(sid,gid,"monthly"),factor=p.netAfterRefund==null?1:(+p.a>0?Math.max(0,+p.netAfterRefund)/+p.a:0);
   if(cashPeriod(p.date))r.cash+=Number(p.netAfterRefund??p.a)||0;
@@ -3175,7 +3201,8 @@ function emciaAccountRows(month="",options={}){
   for(const x of allocations){if(inPeriod(x.month)){const part=emciaMonthlyRecognizedParts(p,x.month);const denominator=allocations.filter(y=>y.month===x.month).length||1;r.teacher+=part.teacher/denominator;r.emcia+=part.emcia/denominator;r.teacherDiscount+=part.discountTeacher/denominator;}}
   allocations.forEach(x=>{
    if(inPeriod(x.month)){
-    let line=r.details.find(d=>d.mm===x.month);if(!line)r.details.push(line={mm:x.month,due:0,paid:0,rem:0});
+    const dest=target?get(sid,target(sid,gid,x.month),"monthly"):r;
+    let line=dest.details.find(d=>d.mm===x.month);if(!line)dest.details.push(line={mm:x.month,due:0,paid:0,rem:0});
     line.paid+=(+x.amount||0)*factor;
 
    }else if(x.month>(month||nowMonth())&&p.date<=cutoff)r.credit+=(+x.amount||0)*factor;
@@ -3191,7 +3218,7 @@ function emciaAccountRows(month="",options={}){
   const r=get(x.lesson.sid,x.lesson.gid,"session");r.teacher+=x.teacher;r.emcia+=x.emcia;r.teacherDiscount+=x.discountTeacher;
  });
  ledger.credits.filter(x=>eligible(x.receipt.sid,x.receipt.gid)).forEach(x=>get(x.receipt.sid,x.receipt.gid,"session").credit+=x.amount);
- return [...map.values()].map(r=>{
+ return [...map.values()].filter(r=>eligible(r.sid,r.gid)).map(r=>{
   r.details.sort((a,b)=>a.mm.localeCompare(b.mm));r.details.forEach(d=>{d.rem=Math.max(0,d.due-d.paid);r.due+=d.due;r.paid+=d.paid;r.debt+=d.rem;if(r.mode==="monthly")r.credit+=Math.max(0,d.paid-d.due)});
   for(const key of ["due","paid","cash","debt","credit","teacher","emcia","teacherDiscount"])r[key]=Math.round(r[key]*100)/100;
   return r;
@@ -4813,6 +4840,7 @@ function emciaLocalDay(){return new Intl.DateTimeFormat('en-CA',{timeZone:'Afric
 function emciaDailyPaymentRows(date,filters={}){
  const month=date.slice(0,7),sessions=db.sch.filter(s=>s.active!==false&&emciaOccurs(s,date)&&by(db.g,s.gid)?.active!==false).sort((a,b)=>a.start.localeCompare(b.start));
  const rows=new Map(),seen=new Set();
+ const target=emciaTransferTargets(date);
  for(const e of db.e){
   if(!emciaEnrollmentDate(e,date)||e.billingMode==='session'||!e.start||!sessions.some(s=>(!filters.group||s.gid===filters.group)&&emciaAttendsSchedule(e,s,date)))continue;
   const student=by(db.s,e.sid),group=by(db.g,e.gid);if(!student||student.active===false||!group||group.active===false)continue;
@@ -4822,7 +4850,7 @@ function emciaDailyPaymentRows(date,filters={}){
   for(const mm of monthRange(e.start,month)){
    const dueDate=emciaMonthlyDate(e,mm);if(dueDate>date)continue;
    const due=Math.round(dueForEnrollmentMonth(e,mm)*100);
-   const paid=db.p.filter(p=>p.sid===e.sid&&p.gid===e.gid&&(p.date||'')<=date).reduce((sum,p)=>{
+   const paid=db.p.filter(p=>p.sid===e.sid&&!p.voidedAt&&!p.cancelledAt&&target(p.sid,p.gid,mm)===e.gid&&(p.date||'')<=date).reduce((sum,p)=>{
     const ratio=p.netAfterRefund!=null&&+p.a>0?Math.max(0,+p.netAfterRefund)/(+p.a):1;
     return sum+Math.round(allocatedAmountForMonth(p,mm)*ratio*100);
    },0);
@@ -5874,9 +5902,9 @@ function analysis(){
  const trendChart='<div style="display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px;align-items:end;min-height:220px;margin:14px 0">'+trend.map(x=>'<div style="display:flex;flex-direction:column;justify-content:end;align-items:center;min-width:0;height:220px;gap:5px"><div style="display:flex;align-items:end;justify-content:center;gap:3px;width:100%;height:185px"><div title="المستحقات: '+esc(money(x.due))+'" aria-label="'+esc(x.month+' المستحقات '+money(x.due))+'" style="width:40%;max-width:30px;height:'+Math.max(3,Math.round(x.due/trendMax*150))+'px;background:#a7b6c5;border-radius:4px 4px 0 0"></div><div title="المحصل: '+esc(money(x.paid))+'" aria-label="'+esc(x.month+' المحصل '+money(x.paid))+'" style="width:40%;max-width:30px;height:'+Math.max(3,Math.round(x.paid/trendMax*150))+'px;background:#267a94;border-radius:4px 4px 0 0"></div></div><span style="font-size:11px;direction:ltr">'+esc(x.month.slice(5))+'</span><span style="font-size:11px;font-weight:700;white-space:nowrap" title="نسبة التحصيل في '+esc(x.month)+'">'+(x.due?(x.paid/x.due*100).toFixed(1)+'%':'—')+'</span></div>').join('')+'</div>';
  let rows=db.t.filter(t=>t.active!==false).map(t=>{const ar=accounts.filter(r=>by(db.g,r.gid)?.tid===t.id),v=emciaAccountTotals(ar);return {name:objName(t),students:new Set(ar.map(r=>r.sid)).size,enroll:ar.length,due:v.due,paid:v.paid,remain:v.debt,rate:v.due?Math.min(100,v.paid/v.due*100):0,emcia:v.emcia}}).sort((a,b)=>b.paid-a.paid);
  let gr=db.g.filter(g=>g.active!==false).map(g=>{const ar=accounts.filter(r=>r.gid===g.id),v=emciaAccountTotals(ar);return {name:g.n,teacher:objName(by(db.t,g.tid)),n:ar.length,due:v.due,paid:v.paid,remain:v.debt,rate:v.due?Math.min(100,v.paid/v.due*100):0}}).filter(x=>x.n||x.paid).sort((a,b)=>b.paid-a.paid);
- $("#analysis").innerHTML=`<div class="card"><h3>التحليل المالي والتحصيل</h3><div class="row"><div><label>شهر التحليل</label><input type="month" value="${m}" onchange="window.fam=this.value;analysis()"></div></div></div><div class="grid analysis-kpi-strip"><div class="card"><div class="muted">إجمالي الاستحقاقات</div><div class="kpi">${money(due)}</div></div><div class="card"><div class="muted">المؤدى عن استحقاقات الشهر</div><div class="kpi">${money(paid)}</div></div><div class="card"><div class="muted">المتبقي للتحصيل</div><div class="kpi">${money(remain)}</div></div><div class="card"><div class="muted">نسبة التحصيل</div><div class="kpi">${rate.toFixed(1)}%</div></div><div class="card"><div class="muted">التسجيلات المستحقة</div><div class="kpi">${ens.length}</div></div></div>
- <div class="card"><h3>مقارنة بالشهر السابق (${previousMonth})</h3><div class="grid analysis-kpi-strip"><div class="card"><div class="muted">تحصيل الشهر السابق</div><div class="kpi">${money(prevPaid)}</div></div><div class="card"><div class="muted">فرق التحصيل</div><div class="kpi">${money(changePaid)}</div></div><div class="card"><div class="muted">نسبة تحصيل الشهر السابق</div><div class="kpi">${prevRate.toFixed(1)}%</div></div><div class="card"><div class="muted">فرق نسبة التحصيل</div><div class="kpi">${changeLabel(changeRate,' نقطة')}</div></div></div><p class="muted">مقارنة حسب شهر الاستحقاق، لا حسب تاريخ قبض المبلغ. الفرق الموجب يعني زيادة مقارنة بالشهر السابق.</p></div>
- <div class="card"><h3>المؤشرات الإدارية للشهر المختار</h3><div class="grid analysis-kpi-strip"><div class="card"><div class="muted">المتعلمون المسجلون (دون تكرار)</div><div class="kpi">${studentCount}</div></div><div class="card"><div class="muted">الأفواج النشطة ذات التسجيلات</div><div class="kpi">${activeGroupCount}</div></div><div class="card"><div class="muted">متعـلمون لديهم أداء عن الشهر</div><div class="kpi">${paidStudentCount}</div></div><div class="card"><div class="muted">تسجيلات بأداء ناقص أو غير مؤدى</div><div class="kpi">${unpaidEnrollments}</div></div></div><p class="muted">تُحسب أعداد المتعلمين دون تكرار، بينما يُحسب التأخر على مستوى التسجيل في الفوج. الأرقام تخص الشهر المختار ولا تشمل بالضرورة متأخرات الأشهر السابقة.</p></div>
+ $("#analysis").innerHTML=`<div class="card"><h3>التحليل المالي والتحصيل</h3><div class="row"><div><label>شهر التحليل</label><input type="month" value="${m}" onchange="window.fam=this.value;analysis()"></div></div></div><div class="grid analysis-kpi-strip"><div class="card" data-fin-tone="blue"><div class="muted">إجمالي الاستحقاقات</div><div class="kpi">${money(due)}</div></div><div class="card" data-fin-tone="green"><div class="muted">المؤدى عن استحقاقات الشهر</div><div class="kpi">${money(paid)}</div></div><div class="card" data-fin-tone="orange"><div class="muted">المتبقي للتحصيل</div><div class="kpi">${money(remain)}</div></div><div class="card" data-fin-tone="teal"><div class="muted">نسبة التحصيل</div><div class="kpi">${rate.toFixed(1)}%</div></div><div class="card" data-fin-tone="purple"><div class="muted">التسجيلات المستحقة</div><div class="kpi">${ens.length}</div></div></div>
+ <div class="card"><h3>مقارنة بالشهر السابق (${previousMonth})</h3><div class="grid analysis-kpi-strip"><div class="card" data-fin-tone="blue"><div class="muted">تحصيل الشهر السابق</div><div class="kpi">${money(prevPaid)}</div></div><div class="card" data-fin-tone="${changePaid<0?"red":changePaid>0?"green":"blue"}"><div class="muted">فرق التحصيل</div><div class="kpi">${money(changePaid)}</div></div><div class="card" data-fin-tone="teal"><div class="muted">نسبة تحصيل الشهر السابق</div><div class="kpi">${prevRate.toFixed(1)}%</div></div><div class="card" data-fin-tone="${changeRate<0?"red":changeRate>0?"green":"blue"}"><div class="muted">فرق نسبة التحصيل</div><div class="kpi">${changeLabel(changeRate,' نقطة')}</div></div></div><p class="muted">مقارنة حسب شهر الاستحقاق، لا حسب تاريخ قبض المبلغ. الفرق الموجب يعني زيادة مقارنة بالشهر السابق.</p></div>
+ <div class="card"><h3>المؤشرات الإدارية للشهر المختار</h3><div class="grid analysis-kpi-strip"><div class="card" data-fin-tone="blue"><div class="muted">المتعلمون المسجلون (دون تكرار)</div><div class="kpi">${studentCount}</div></div><div class="card" data-fin-tone="purple"><div class="muted">الأفواج النشطة ذات التسجيلات</div><div class="kpi">${activeGroupCount}</div></div><div class="card" data-fin-tone="green"><div class="muted">متعـلمون لديهم أداء عن الشهر</div><div class="kpi">${paidStudentCount}</div></div><div class="card" data-fin-tone="orange"><div class="muted">تسجيلات بأداء ناقص أو غير مؤدى</div><div class="kpi">${unpaidEnrollments}</div></div></div><p class="muted">تُحسب أعداد المتعلمين دون تكرار، بينما يُحسب التأخر على مستوى التسجيل في الفوج. الأرقام تخص الشهر المختار ولا تشمل بالضرورة متأخرات الأشهر السابقة.</p></div>
  <div class="card"><h3>المستحقات والتحصيل خلال آخر ستة أشهر حتى ${m}</h3><p class="muted"><span style="color:#778b9e">■</span> المستحقات &nbsp; <span style="color:#267a94">■</span> المحصل — بالدرهم. المس القيم أو مرر المؤشر فوق الأعمدة لمعرفة المبالغ.</p>${trendChart}<p class="muted">الأشهر مرتبة من الأقدم يساراً إلى الأحدث يميناً. النسبة أسفل كل شهر = المحصل ÷ المستحقات × 100؛ والشرطة تعني عدم وجود مستحقات. المبالغ منسوبة إلى شهر الاستحقاق؛ التدريس بالحصة حسب شهر إنجازها، دون احتساب الرصيد المسبق تحصيلاً للحصص.</p></div>
  <div class="card"><h3>التحصيل حسب الأستاذ</h3><table><tr><th>الأستاذ</th><th>المتعلمون</th><th>التسجيلات</th><th>المستحق</th><th>المؤدى</th><th>المتبقي</th><th>نسبة التحصيل</th><th>حصة EMCIA</th></tr>${rows.map(r=>`<tr><td>${esc(r.name)}</td><td>${r.students}</td><td>${r.enroll}</td><td>${money(r.due)}</td><td>${money(r.paid)}</td><td>${money(r.remain)}</td><td>${r.rate.toFixed(1)}%</td><td>${money(r.emcia)}</td></tr>`).join("")}</table></div>
  <div class="card"><h3>التحصيل حسب الفوج</h3><table><tr><th>الفوج</th><th>الأستاذ</th><th>التسجيلات</th><th>المستحق</th><th>المؤدى</th><th>المتبقي</th><th>نسبة التحصيل</th></tr>${gr.map(r=>`<tr><td>${esc(r.name)}</td><td>${esc(r.teacher)}</td><td>${r.n}</td><td>${money(r.due)}</td><td>${money(r.paid)}</td><td>${money(r.remain)}</td><td>${r.rate.toFixed(1)}%</td></tr>`).join("")}</table></div><div class="card"><h3>قراءة المؤشرات</h3><p>تفصل هذه الصفحة بين <b>الاستحقاق</b> و<b>التحصيل الفعلي</b>. ويُنسب الأداء إلى شهر الاستحقاق الذي يغطيه، حتى لو تم قبضه لاحقاً.</p><p class="muted">الشهر الأول يعتمد الاستحقاق الاستثنائي المسجل عند التسجيل إن وجد، وإلا يعتمد الواجب الشهري الكامل للفوج.</p></div>${emciaAccountsHTML(m,{shares:true})}`;applyLang()
@@ -7531,5 +7559,31 @@ html[data-theme="light"] main #rcPreview .rc-paper .teacher-full-table .amount{b
 #appWorkspace #attendance .attendance-stats-grid>.card[data-att-stat="excused"]{background:#7041a4!important;border-color:#7041a4!important;color:#fff!important}
 #appWorkspace #attendance .attendance-stats-grid>.card[data-att-stat="leftEarly"]{background:#006b78!important;border-color:#006b78!important;color:#fff!important}
 #appWorkspace #attendance .attendance-stats-grid>.card[data-att-stat] *{color:#fff!important;opacity:1!important}
+</style>
+<style id="finance-summary-tones">
+#appWorkspace main [data-fin-tone="blue"]{background:#e6f1ff!important;border-top:3px solid #2255ac!important}
+#appWorkspace main [data-fin-tone="blue"],#appWorkspace main [data-fin-tone="blue"] *{color:#13283e!important;opacity:1!important}
+html[data-theme="dark"] #appWorkspace main [data-fin-tone="blue"]{background:#2255ac!important}
+html[data-theme="dark"] #appWorkspace main [data-fin-tone="blue"],html[data-theme="dark"] #appWorkspace main [data-fin-tone="blue"] *{color:white!important}
+#appWorkspace main [data-fin-tone="green"]{background:#e4f8ef!important;border-top:3px solid #087653!important}
+#appWorkspace main [data-fin-tone="green"],#appWorkspace main [data-fin-tone="green"] *{color:#13283e!important;opacity:1!important}
+html[data-theme="dark"] #appWorkspace main [data-fin-tone="green"]{background:#087653!important}
+html[data-theme="dark"] #appWorkspace main [data-fin-tone="green"],html[data-theme="dark"] #appWorkspace main [data-fin-tone="green"] *{color:white!important}
+#appWorkspace main [data-fin-tone="orange"]{background:#fff0df!important;border-top:3px solid #a44a06!important}
+#appWorkspace main [data-fin-tone="orange"],#appWorkspace main [data-fin-tone="orange"] *{color:#13283e!important;opacity:1!important}
+html[data-theme="dark"] #appWorkspace main [data-fin-tone="orange"]{background:#a44a06!important}
+html[data-theme="dark"] #appWorkspace main [data-fin-tone="orange"],html[data-theme="dark"] #appWorkspace main [data-fin-tone="orange"] *{color:white!important}
+#appWorkspace main [data-fin-tone="teal"]{background:#006b78!important;border-top:3px solid #006b78!important}
+#appWorkspace main [data-fin-tone="teal"],#appWorkspace main [data-fin-tone="teal"] *{color:#fff!important;opacity:1!important}
+html[data-theme="dark"] #appWorkspace main [data-fin-tone="teal"]{background:#006b78!important}
+html[data-theme="dark"] #appWorkspace main [data-fin-tone="teal"],html[data-theme="dark"] #appWorkspace main [data-fin-tone="teal"] *{color:white!important}
+#appWorkspace main [data-fin-tone="purple"]{background:#eee8ff!important;border-top:3px solid #7041a4!important}
+#appWorkspace main [data-fin-tone="purple"],#appWorkspace main [data-fin-tone="purple"] *{color:#13283e!important;opacity:1!important}
+html[data-theme="dark"] #appWorkspace main [data-fin-tone="purple"]{background:#7041a4!important}
+html[data-theme="dark"] #appWorkspace main [data-fin-tone="purple"],html[data-theme="dark"] #appWorkspace main [data-fin-tone="purple"] *{color:white!important}
+#appWorkspace main [data-fin-tone="red"]{background:#ffe8e8!important;border-top:3px solid #b42332!important}
+#appWorkspace main [data-fin-tone="red"],#appWorkspace main [data-fin-tone="red"] *{color:#13283e!important;opacity:1!important}
+html[data-theme="dark"] #appWorkspace main [data-fin-tone="red"]{background:#b42332!important}
+html[data-theme="dark"] #appWorkspace main [data-fin-tone="red"],html[data-theme="dark"] #appWorkspace main [data-fin-tone="red"] *{color:white!important}
 </style>
 </body></html>
