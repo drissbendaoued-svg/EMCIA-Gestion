@@ -5,7 +5,7 @@
 <title>EMCIA Gestion</title>
 <script src="./emcia-translations.js"></script>
 <script src="./emcia-i18n.js"></script>
-<meta name="emcia-release" content="2026.12.31.8">
+<meta name="emcia-release" content="2026.12.31.9">
 <meta name="application-name" content="EMCIA Gestion">
 <meta name="apple-mobile-web-app-title" content="EMCIA Gestion">
 <meta name="theme-color" content="#102a43">
@@ -845,7 +845,7 @@ main .page:not(#workspace):not(#home) textarea:focus-visible{outline:2px solid #
 <summary id="emcia-sync-indicator" data-sync-state="pending" aria-label="حالة الاتصال والمزامنة"><span aria-hidden="true"></span></summary>
 <div id="emcia-cloud-detail" aria-hidden="true"></div>
 </details>
-<button type="button" data-emcia-untranslated id="emcia-release" dir="ltr">2026.12.31.8</button>
+<button type="button" data-emcia-untranslated id="emcia-release" dir="ltr">2026.12.31.9</button>
 <span id="emcia-cloud-status" class="emcia-visually-hidden" role="status" aria-live="polite"></span>
 </div>
 </header>
@@ -6943,7 +6943,9 @@ html[dir="ltr"] #authGate .emcia-password-field input{text-align:left}
 [data-theme="dark"]{color-scheme:dark}
 [data-theme="dark"] header .emcia-display-controls button,[data-theme="dark"] #authGate .emcia-display-controls button,[data-theme="dark"] #authGate #emcia-forgot{background:#22374a!important;color:#dceaf5!important;border-color:var(--line)}
 [data-theme="dark"] .emcia-display-controls .emcia-theme-toggle svg{color:#ffd98a}
-[data-theme="dark"] #authGate .emcia-login-logo,[data-theme="dark"] #workspace .emcia-home-hero .emcia-official-logo{display:none}
+[data-theme="dark"] #authGate .emcia-login-logo,[data-theme="dark"] #workspace .emcia-home-hero .emcia-official-logo{background:#fff;border-radius:12px}
+[data-theme="dark"] #daily #daily-payment-count-card[data-payment-alert="due"]{background:#46252e!important;border-color:#fb858d!important;color:#ffe3e5!important}
+[data-theme="dark"] #daily #daily-payment-count-card[data-payment-alert="due"] :is(.kpi,.muted,.emcia-metric-head){color:#ffe3e5!important}
 [data-theme="dark"] #authGate .panel,[data-theme="dark"] #authGate .emcia-login-footer{border-color:var(--line)}
 [data-theme="dark"] #authGate .emcia-login-brand h1{color:var(--txt)}
 [data-theme="dark"] #authGate .emcia-login-brand p,[data-theme="dark"] #authGate form>label,[data-theme="dark"] #authGate .emcia-login-footer,[data-theme="dark"] #authGate .panel>small{color:var(--muted)}
@@ -7166,44 +7168,56 @@ html[data-theme="light"]{
  --txt:#080e16;--muted:#34465b;--bg:#eaf3fc;--line:#bccfe1;
  --nav:#103d69;--ok:#086442;--bad:#aa202f;
 }
-html[data-theme="light"] body{color:#080e16;background:#eaf3fc;font-variant-numeric:tabular-nums}
-html[data-theme="light"] main{max-width:1240px}
+html[data-theme] body{font-variant-numeric:tabular-nums}
+html[data-theme="light"] body{color:#080e16;background:#eaf3fc}
+html[data-theme] main{max-width:1240px}
 html[data-theme="light"] main .page{--accent:#125896;--tint:#daebff}
 html[data-theme="light"] main :is(#payments,#advances,#cashbox,#attendance,#teacheratt){--accent:#006450;--tint:#d3f4e9}
 html[data-theme="light"] main :is(#expenses,#arrears,#alerts){--accent:#973517;--tint:#ffe6d6}
 html[data-theme="light"] main :is(#teacherpay,#teachers,#reportcenter,#analysis,#reports){--accent:#523c91;--tint:#ede7ff}
-html[data-theme="light"] main .page:not(#workspace):not(#home)>.card{border-color:#bbcee1;border-top:3px solid var(--accent);box-shadow:0 3px 12px #11345e12}
-html[data-theme="light"] main .page:not(#workspace):not(#home)>.card>:is(h2,h3){color:var(--accent);font-weight:800}
+html[data-theme] main .page:not(#workspace):not(#home)>.card{border-top-width:3px;border-top-style:solid}
+html[data-theme="light"] main .page:not(#workspace):not(#home)>.card{border-color:#bbcee1;border-top-color:var(--accent);box-shadow:0 3px 12px #11345e12}
+html[data-theme] main .page:not(#workspace):not(#home)>.card>:is(h2,h3){font-weight:800}
+html[data-theme="light"] main .page:not(#workspace):not(#home)>.card>:is(h2,h3){color:var(--accent)}
 html[data-theme="light"] #workspace .emcia-home-hero p{color:#263c52}
 html[data-theme="light"] #workspace .emcia-home-link{background:#e2f0ff!important;color:#082f56!important;border-color:#93bce4!important}
 html[data-theme="light"] #workspace .emcia-home-link:hover,html[data-theme="light"] #workspace .emcia-home-link:focus-visible{background:#124f86!important;color:white!important}
-html[data-theme="light"] main .card label:not(.rc-paper *){color:#162b41;font-size:15px;font-weight:700}
+html[data-theme] main .card label:not(.rc-paper *){font-size:15px;font-weight:700}
+html[data-theme="light"] main .card label:not(.rc-paper *){color:#162b41}
 html[data-theme="light"] main .card .muted:not(.emcia-flow-balance *):not(.rc-paper *):not(button *){color:#34465b}
-html[data-theme="light"] main .page :is(input,select,textarea):not(:disabled):not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="range"]):not([type="hidden"]){color:#000;background-color:#fff;border-color:#819bb6;font-size:15px;font-weight:600;accent-color:#105991}
-html[data-theme="light"] main :is(input,textarea)::placeholder{color:#506276;opacity:1;font-weight:400}
+html[data-theme] main .page :is(input,select,textarea):not(:disabled):not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="range"]):not([type="hidden"]){font-size:15px;font-weight:600}
+html[data-theme="light"] main .page :is(input,select,textarea):not(:disabled):not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="range"]):not([type="hidden"]){color:#000;background-color:#fff;border-color:#819bb6;accent-color:#105991}
+html[data-theme] main :is(input,textarea)::placeholder{font-weight:400}
+html[data-theme="light"] main :is(input,textarea)::placeholder{color:#506276;opacity:1}
 html[data-theme="light"] main :is(input,select,textarea):focus-visible{outline:3px solid #1165b1!important;outline-offset:1px}
 html[data-theme="light"] main .page button.secondary:not(:disabled){background-color:#305779;color:white}
 html[data-theme="light"] main .page button:focus-visible{outline:3px solid #0071c2;outline-offset:3px}
-html[data-theme="light"] main .page table:not(.rc-paper *):not(#ec *){color:#000;font-size:14px;font-variant-numeric:tabular-nums}
-html[data-theme="light"] main .page table:not(.rc-paper *):not(#ec *) :is(th,td){border-bottom-color:#b6cade;line-height:1.5}
-html[data-theme="light"] main .page table:not(.rc-paper *):not(#ec *) th:not([style*="background"]){background-color:var(--tint);color:#091e32;font-weight:800}
-html[data-theme="light"] main .page table:not(.rc-paper *):not(#ec *) td{font-weight:500}
-html[data-theme="light"] main .page table:not(.rc-paper *):not(#ec *) td:first-child{font-weight:700}
+html[data-theme] main .page table:not(.rc-paper *):not(#ec *){font-size:14px;font-variant-numeric:tabular-nums}
+html[data-theme="light"] main .page table:not(.rc-paper *):not(#ec *){color:#000}
+html[data-theme] main .page table:not(.rc-paper *):not(#ec *) :is(th,td){line-height:1.5}
+html[data-theme="light"] main .page table:not(.rc-paper *):not(#ec *) :is(th,td){border-bottom-color:#b6cade}
+html[data-theme] main .page table:not(.rc-paper *):not(#ec *) th:not([style*="background"]){font-weight:800}
+html[data-theme="light"] main .page table:not(.rc-paper *):not(#ec *) th:not([style*="background"]){background-color:var(--tint);color:#091e32}
+html[data-theme] main .page table:not(.rc-paper *):not(#ec *) td{font-weight:500}
+html[data-theme] main .page table:not(.rc-paper *):not(#ec *) td:first-child{font-weight:700}
 html[data-theme="light"] main .page table:not(.rc-paper *):not(#ec *) tbody tr:nth-child(even):not([style*="background"]){background-color:#f1f7fd}
 html[data-theme="light"] main .page table:not(.rc-paper *):not(#ec *) tbody tr:hover:not([style*="background"]){background-color:#fff2bf}
-html[data-theme="light"] main #students #studentRecordsTable :is(th,td),html[data-theme="light"] main :is(#teachers,#groups,#enroll,#payments,#arrears) .card table :is(td,th):not(.rc-paper *){font-size:14px!important}
-html[data-theme="light"] main .card .kpi:not(.emcia-flow-balance *):not([style*="color"]){color:#000;font-weight:800}
-html[data-theme="light"] main #daily>.grid>.card .muted{font-size:14px;font-weight:700}
+html[data-theme] main #students #studentRecordsTable :is(th,td),html[data-theme] main :is(#teachers,#groups,#enroll,#payments,#arrears) .card table :is(td,th):not(.rc-paper *){font-size:14px!important}
+html[data-theme] main .card .kpi:not(.emcia-flow-balance *):not([style*="color"]){font-weight:800}
+html[data-theme="light"] main .card .kpi:not(.emcia-flow-balance *):not([style*="color"]){color:#000}
+html[data-theme] main #daily>.grid>.card .muted{font-size:14px;font-weight:700}
 html[data-theme="light"] main #financeoperations .emcia-flow-income{background-color:#e4f8ef;border-top-color:#087653}
 html[data-theme="light"] main #financeoperations .emcia-flow-expense{background-color:#fff0e5;border-top-color:#b0411a}
 html[data-theme="light"] main #financeoperations .emcia-flow-balance :is(.muted,.emcia-finance-amount,.kpi){color:#fff!important}
 html[data-theme="light"] main #rcPreview .rc-paper{background:white;color:#000}
-html[data-theme="light"] main #rcPreview .rc-paper :is(td,th){font-size:14px;line-height:1.45}
-html[data-theme="light"] main #rcPreview .rc-paper .teacher-full-table :is(th,td){font-size:15px;color:#000}
-html[data-theme="light"] main #rcPreview .rc-paper .teacher-full-table td:first-child{font-weight:700}
+html[data-theme] main #rcPreview .rc-paper :is(td,th){font-size:14px;line-height:1.45}
+html[data-theme] main #rcPreview .rc-paper .teacher-full-table :is(th,td){font-size:15px}
+html[data-theme="light"] main #rcPreview .rc-paper .teacher-full-table :is(th,td){color:#000}
+html[data-theme] main #rcPreview .rc-paper .teacher-full-table td:first-child{font-weight:700}
 html[data-theme="light"] main #rcPreview .rc-paper .teacher-full-table th{background:#deebff!important}
 html[data-theme="light"] main #rcPreview .rc-paper .teacher-full-table .teacher-group-heading th{background:#c9eadd!important}
-html[data-theme="light"] main #rcPreview .rc-paper .teacher-full-table .amount{font-weight:800;background:#eff6ff!important}
+html[data-theme] main #rcPreview .rc-paper .teacher-full-table .amount{font-weight:800}
+html[data-theme="light"] main #rcPreview .rc-paper .teacher-full-table .amount{background:#eff6ff!important}
 }
 
 @media screen and (min-width:900px){
