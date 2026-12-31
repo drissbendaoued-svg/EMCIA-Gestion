@@ -1966,7 +1966,7 @@ window.EMCIA_TRANSLATIONS = [
   ["لم يعد التوصيل موجوداً","Le reçu n'existe plus","The receipt no longer exists"],
   ["لم يعد التوصيل موجودًا","Le reçu n'existe plus","The receipt no longer exists"],
   ["لهذا السجل معاملات مرتبطة. سيتم جعله غير نشط بدل الحذف. هل تتابع؟","Cet enregistrement a des opérations liées. Il sera rendu inactif au lieu d'être supprimé. Continuer ?","This record has linked operations. It will be made inactive instead of deleted. Continue?"],
-  ["لوائح الانتظار","Règles d'attente","Waiting rules"],
+  ["لوائح الانتظار","Listes d’attente","Waiting lists"],
   ["لوحة القيادة المالية والإحصائية","Tableau de bord financier et statistique","Financial and statistics dashboard"],
   ["مؤجل","Reporté","Deferred"],
   ["مادة","Le président","Article"],
