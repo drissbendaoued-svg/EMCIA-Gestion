@@ -5,7 +5,7 @@
 <title>EMCIA Gestion</title>
 <script src="./emcia-translations.js"></script>
 <script src="./emcia-i18n.js"></script>
-<meta name="emcia-release" content="2026.12.31.3">
+<meta name="emcia-release" content="2026.12.31.4">
 <meta name="application-name" content="EMCIA Gestion">
 <meta name="apple-mobile-web-app-title" content="EMCIA Gestion">
 <meta name="theme-color" content="#102a43">
@@ -846,7 +846,7 @@ main .page:not(#workspace):not(#home) textarea:focus-visible{outline:2px solid #
 <summary id="emcia-sync-indicator" data-sync-state="pending" aria-label="حالة الاتصال والمزامنة"><span aria-hidden="true"></span></summary>
 <div id="emcia-cloud-detail" aria-hidden="true"></div>
 </details>
-<button type="button" data-emcia-untranslated id="emcia-release" dir="ltr">2026.12.31.3</button>
+<button type="button" data-emcia-untranslated id="emcia-release" dir="ltr">2026.12.31.4</button>
 <span id="emcia-cloud-status" class="emcia-visually-hidden" role="status" aria-live="polite"></span>
 </div>
 </header>
@@ -6719,6 +6719,31 @@ resumeAuthSession();
  const names=/^(المتعلم|اسم المتعلم|التلميذ|اسم التلميذ|الأستاذ|اسم الأستاذ|الفوج|اسم الفوج|المادة|المستفيد|الاسم|المصدر|الفئة|النوع|Apprenant|Élève|Enseignant|Professeur|Groupe|Matière|Bénéficiaire|Nom|Source|Catégorie|Type)$/i;
  const css=document.createElement('style');
  css.textContent=`
+ .emcia-fit-scroll{display:contents}
+ @media screen and (min-width:900px){
+  #appWorkspace main table.emcia-fit-data,main table.emcia-fit-data{
+   table-layout:auto!important;width:100%!important;min-width:0!important;max-width:none!important
+  }
+  main table.emcia-fit-data :is(th,td):not([colspan]){
+   width:auto;min-width:0;max-width:none;vertical-align:middle;word-break:normal;overflow-wrap:normal
+  }
+  main table.emcia-fit-data .emcia-sticky-identity,
+  main table.emcia-fit-data :is(th,td)[data-fit-col]{
+   width:auto!important;min-width:0!important;max-width:none!important;overflow-wrap:normal!important;word-break:normal!important
+  }
+  main table.emcia-fit-data :is(th,td)[data-fit-col="name"],
+  main table.emcia-fit-data td[data-fit-col="short"]{white-space:nowrap!important}
+  main table.emcia-fit-data :is(th,td)[data-fit-col="group"]{white-space:nowrap!important}
+  main table.emcia-fit-data.emcia-fit-wrap :is(th,td)[data-fit-col="group"]{
+   white-space:normal!important;text-wrap:balance;min-width:12ch!important
+  }
+  main table.emcia-fit-data td.actions{display:table-cell!important}
+  main table.emcia-fit-data td button:not([hidden]){width:auto;max-width:100%;margin-block:2px;white-space:nowrap}
+  main table.emcia-fit-data td.actions button{margin-inline:2px}
+  main table.emcia-fit-data col.attendance-learner-column{width:auto!important}
+  main .emcia-fit-scroll{display:block;max-width:100%;overflow-x:auto}
+ }
+
  .emcia-sticky-table-scroll{max-width:100%;overflow-x:auto;overflow-y:visible;-webkit-overflow-scrolling:touch;position:relative}
  .emcia-sticky-table-scroll>table{width:max-content;min-width:100%;border-collapse:separate;border-spacing:0}
  .emcia-sticky-identity{position:sticky!important;inset-inline-start:0!important;inset-inline-end:auto!important;z-index:2!important;background:#fff!important;box-shadow:-2px 0 4px #102a4322;min-width:105px}
@@ -6740,6 +6765,56 @@ resumeAuthSession();
  @media(max-width:500px){.emcia-sticky-identity{min-width:90px;max-width:155px;overflow-wrap:anywhere}}
  `;
  document.head.appendChild(css);
+ const desktop=window.matchMedia?.('(min-width:900px)')||{matches:window.innerWidth>=900};
+ const fitTypes=[
+  ['group',/^(?:الفوج|اسم الفوج|الأفواج|الأفواج والتوقيت|Groupe|Group|Groups|Groupes)(?:$|\s*[/·]| et | and )/i],
+  ['name',/^(?:(?:اسم )?(?:المتعلم|التلميذ|الأستاذ|المستفيد)|الاسم|الاسم الكامل|Nom(?: et prénom)?|Élève|Apprenant|Enseignant|Professeur|Teacher|Student|Learner|Name|Full name|Beneficiary)$/i],
+  ['short',/^(?:التاريخ|التوقيت|الوقت|الهاتف|المبلغ|المتبقي|رقم التوصيل|بداية الدراسة|تاريخ التسجيل|Date|Time|Phone|Amount|Heure|Montant|Téléphone)$/i]
+ ];
+ const seenTables=new WeakMap(),widths=new WeakMap();
+ const resize=typeof ResizeObserver==='function'?new ResizeObserver(entries=>{
+  for(const entry of entries)if(!entry.contentRect.width)widths.delete(entry.target);else if(entry.contentRect.width!==widths.get(entry.target)){widths.set(entry.target,entry.contentRect.width);for(const table of entry.target.querySelectorAll(':scope > table.emcia-fit-data'))measure(table);}
+ }):null;
+ function measure(table){
+  const box=table.parentElement;
+  if(!desktop.matches||!box?.clientWidth)return;
+  const style=getComputedStyle(box);
+  const width=box.clientWidth-parseFloat(style.paddingLeft||0)-parseFloat(style.paddingRight||0);
+  table.classList.remove('emcia-fit-wrap');
+  if(table.offsetWidth>width+1)table.classList.add('emcia-fit-wrap');
+ }
+ function fitData(table){
+  if(!desktop.matches||table.closest('.rollBook,.emcia-week-grid,#ec,[id*="timetable"],.emcia-session-calculator,.teacher-full-table')||table.parentElement.closest('table'))return;
+  const old=seenTables.get(table);
+  if(old&&old.first===table.rows[0]&&old.last===table.rows[table.rows.length-1]&&old.count===table.rows.length)return;
+  const header=Array.from(table.rows).slice(0,5).find(row=>Array.from(row.cells).some(c=>c.tagName==='TH'&&c.colSpan===1));
+  if(!header)return;
+  seenTables.set(table,{first:table.rows[0],last:table.rows[table.rows.length-1],count:table.rows.length});table.classList.add('emcia-fit-data');
+  const columns=[];
+  for(const c of header.cells){
+   const label=(c.dataset.uiAr||c.innerHTML.replace(/<br\s*\/?>/gi,' ').replace(/<[^>]+>/g,'')).trim().replace(/\s+/g,' ');
+   columns.push(fitTypes.find(([,pattern])=>pattern.test(label))?.[0]||'');
+   for(let n=1;n<c.colSpan;n++)columns.push('');
+  }
+  for(const row of table.rows){
+   let i=0;
+   for(const c of row.cells){
+    if(c.colSpan===1&&columns[i])c.dataset.fitCol=columns[i];else delete c.dataset.fitCol;
+    i+=c.colSpan;
+   }
+  }
+  const parent=table.parentElement;
+  if(!parent.matches('.emcia-sticky-table-scroll,.emcia-fit-scroll')&&!table.closest('#rcPreview,.rc-paper')&&getComputedStyle(parent).overflowX==='visible'){
+   const box=document.createElement('div');box.className='emcia-fit-scroll';box.tabIndex=0;
+   parent.insertBefore(box,table);box.appendChild(table);
+  }
+  resize?.observe(table.parentElement);
+  measure(table);
+ }
+ const remeasure=()=>{schedule();document.querySelectorAll('main table.emcia-fit-data').forEach(measure)};
+ desktop.addEventListener?.('change',remeasure);
+ document.fonts?.ready?.then(remeasure);
+ if(!resize)window.addEventListener('resize',remeasure);
  let scheduled=false;
  function update(){
   scheduled=false;
@@ -6768,9 +6843,16 @@ resumeAuthSession();
     }
    });
   });
+  if(desktop.matches)document.querySelectorAll('main table').forEach(fitData);
  }
  function schedule(){if(scheduled)return;scheduled=true;requestAnimationFrame(update)}
- const observer=new MutationObserver(schedule);
+ const observer=new MutationObserver(changes=>{
+  for(const change of changes){
+   const table=change.target.closest?.('table.emcia-fit-data');
+   if(table)seenTables.delete(table);
+  }
+  schedule();
+ });
  observer.observe(document.body,{childList:true,subtree:true});
  schedule();
 })();
