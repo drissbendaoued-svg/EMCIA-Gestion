@@ -5,7 +5,7 @@
 <title>EMCIA Gestion</title>
 <script src="./emcia-translations.js"></script>
 <script src="./emcia-i18n.js"></script>
-<meta name="emcia-release" content="2026.12.31.14">
+<meta name="emcia-release" content="2026.12.31.15">
 <meta name="application-name" content="EMCIA Gestion">
 <meta name="apple-mobile-web-app-title" content="EMCIA Gestion">
 <meta name="theme-color" content="#102a43">
@@ -857,7 +857,7 @@ main .page:not(#workspace):not(#home) textarea:focus-visible{outline:2px solid #
 <summary id="emcia-sync-indicator" data-sync-state="pending" aria-label="حالة الاتصال والمزامنة"><span aria-hidden="true"></span></summary>
 <div id="emcia-cloud-detail" aria-hidden="true"></div>
 </details>
-<button type="button" data-emcia-untranslated id="emcia-release" dir="ltr">2026.12.31.14</button>
+<button type="button" data-emcia-untranslated id="emcia-release" dir="ltr">2026.12.31.15</button>
 <span id="emcia-cloud-status" class="emcia-visually-hidden" role="status" aria-live="polite"></span>
 </div>
 </header>
@@ -5868,24 +5868,19 @@ function emciaTeacherLateCashShortHTML(tid,m){
 function emciaTeacherReportDate(r,gid,m){
  const e=emciaBillingEnrollment(db.e.filter(x=>(x.billingMode==="session"?"session":"monthly")===r.mode),r.sid,gid,m);
  if(r.mode==="session")return e?.start||"—";
- let chosen="",latest="",inferred="";
- const automatic=emciaMonthlyDate(e,m);
- const [year,month]=m.split("-").map(Number);
- const prev=new Date(Date.UTC(year,month-2,1)).toISOString().slice(0,7);
- const priorDue=emciaMonthlyDate(e,prev);
+ // Payment timing does not determine the due month. Use the receipt editor's resolver.
+ let chosen="",latest="",manual=false;
  for(const p of db.p||[]){
-  const date=p.receiptDueDates?.[m];
   if(p.sid!==r.sid||p.gid!==gid||p.voidedAt||p.cancelledAt||!(Number(p.netAfterRefund??p.a)>0))continue;
   if(!(allocatedAmountForMonth(p,m)>0))continue;
-  if(!emciaValidDate(date)||date.slice(0,7)>m){
-   if(emciaValidDate(p.date)&&p.date.slice(0,7)===prev&&emciaValidDate(priorDue)&&priorDue<=p.date&&
-      automatic.slice(8)!=="01"&&!(allocatedAmountForMonth(p,prev)>0)&&
-      (!p.enrollmentId||p.enrollmentId===e?.id))inferred=priorDue;
-   continue;
+  const date=emciaReceiptDates(p,"monthly",[{month:m}]).due;
+  if(!emciaValidDate(date))continue;
+  const edited=p.receiptDueDates?.[m]===date;
+  if((edited&&!manual)||(edited===manual&&(p.date||"")>=latest)){
+   latest=p.date||"";chosen=date;manual=edited;
   }
-  if((p.date||"")>=latest){latest=p.date||"";chosen=date}
  }
- return chosen||inferred||automatic;
+ return chosen||emciaMonthlyDate(e,m);
 }
 function teacherShortReportHTML(tid,m){
  const d=teacherExportData(tid,m);if(!d.teacher)return "";
