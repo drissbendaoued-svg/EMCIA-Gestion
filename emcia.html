@@ -5,7 +5,7 @@
 <title>EMCIA Gestion</title>
 <script src="./emcia-translations.js"></script>
 <script src="./emcia-i18n.js"></script>
-<meta name="emcia-release" content="2026.12.31.26">
+<meta name="emcia-release" content="2026.12.31.27">
 <meta name="application-name" content="EMCIA Gestion">
 <meta name="apple-mobile-web-app-title" content="EMCIA Gestion">
 <meta name="theme-color" content="#102a43">
@@ -858,7 +858,7 @@ main .page:not(#workspace):not(#home) textarea:focus-visible{outline:2px solid #
 <summary id="emcia-sync-indicator" data-sync-state="pending" aria-label="حالة الاتصال والمزامنة"><span aria-hidden="true"></span></summary>
 <div id="emcia-cloud-detail" aria-hidden="true"></div>
 </details>
-<button type="button" data-emcia-untranslated id="emcia-release" dir="ltr">2026.12.31.26</button>
+<button type="button" data-emcia-untranslated id="emcia-release" dir="ltr">2026.12.31.27</button>
 <span id="emcia-cloud-status" class="emcia-visually-hidden" role="status" aria-live="polite"></span>
 </div>
 </header>
@@ -3767,7 +3767,7 @@ function tpAdvancePanel(tid,b){
  return '<div class="card"><h3>تسبيقات الأستاذ</h3>'+(b?tpSummary(b):"")+'<button type="button" onclick="tpAdvanceForm()">＋ منح تسبيق</button>'+
  (rows.length?'<div class="tablewrap" style="overflow:auto"><table><tr><th>تاريخ الصرف</th><th>شهر الخصم</th><th>المبلغ</th><th>طريقة الأداء</th><th>ملاحظة</th><th>الإجراءات</th></tr>'+rows.map(x=>{
  const id=esc(JSON.stringify(x.id));
- return '<tr><td>'+esc(x.date)+'</td><td>'+esc(x.month)+'</td><td>'+money(x.cancelledAt?x.originalAmount:x.amount)+'</td><td>'+tpMethodName(x.method)+'</td><td>'+esc(x.note||'')+'</td><td class="actions">'+(x.cancelledAt?'ملغى':'<button onclick="tpAdvancePrint('+id+')">وصل</button><button onclick="tpAdvanceForm('+id+')">تعديل</button><button class="danger" onclick="tpVoidAdvance('+id+')">إلغاء</button>')+'<button onclick="tpHistory('+id+')">السجل</button></td></tr>';
+ return '<tr><td>'+esc(x.date)+'</td><td>'+esc(x.month)+'</td><td>'+money(x.cancelledAt?x.originalAmount:x.amount)+'</td><td>'+tpMethodName(x.method)+'</td><td>'+esc(x.note||'')+'</td><td class="actions">'+(x.cancelledAt?'ملغى <button type="button" class="ok" onclick="tpRestoreAdvance('+id+')">تنشيط</button><button type="button" onclick="tpAdvanceForm('+id+')">تعديل</button>':'<button onclick="tpAdvancePrint('+id+')">وصل</button><button onclick="tpAdvanceForm('+id+')">تعديل</button><button class="danger" onclick="tpVoidAdvance('+id+')">إلغاء</button>')+'<button onclick="tpHistory('+id+')">السجل</button></td></tr>';
  }).join('')+'</table></div>':'')+'</div>';
 }
 function tpMethodName(m){return ({cash:'نقداً',bank:'تحويل بنكي',cheque:'شيك',other:'أخرى'})[m]||'—'}
@@ -3790,18 +3790,34 @@ async function tpVoidAdvance(id){
  x.history.push(tpEvent(x,'إلغاء',reason.trim()));x.originalAmount=x.amount;x.amount=0;x.cancelledAt=x.updatedAt=new Date().toISOString();
  save();teacherpay();
 }
+async function tpRestoreAdvance(id){
+ const x=tpFind(id);
+ if(!x?.cancelledAt||!(+x.originalAmount>0))return;
+ const duplicate=tpAdvances(x.tid).some(o=>!o.cancelledAt&&o.date===x.date&&+o.amount===+x.originalAmount);
+ if(!confirm((duplicate?'يوجد تسبيق نشط بنفس المبلغ والتاريخ. التنشيط سيحتسب التسبيقين معاً.\n':'')+'تنشيط تسبيق '+money(x.originalAmount)+' للأستاذ '+objName(by(db.t,x.tid))+' بتاريخ '+x.date+' وإعادة احتسابه ابتداءً من '+x.month+'؟'))return;
+ if(tpFind(id)!==x||!x.cancelledAt)return;
+ if(emciaIsSecretary()){
+  if(await tpStaffWrite('restore',{id,tid:x.tid}))teacherpay();
+  return;
+ }
+ x.amount=+x.originalAmount;delete x.originalAmount;delete x.cancelledAt;
+ x.updatedAt=new Date().toISOString();x.history=[...(x.history||[]),tpEvent(x,'تنشيط')];
+ save();teacherpay();
+}
 function tpAdvancePrint(id){
  const x=tpFind(id);if(!x||x.cancelledAt)return;
  printHTML('<div dir="rtl"><h2>EMCIA — وصل استلام تسبيق</h2><p>المرجع '+esc(x.id)+'</p><p>أقر أنا الأستاذ(ة) '+esc(objName(by(db.t,x.tid)))+' باستلام مبلغ '+money(x.amount)+' بتاريخ '+esc(x.date)+'، '+tpMethodName(x.method)+'، يخصم من مستحقاتي ابتداءً من '+esc(x.month)+'.</p><p>'+esc(x.note||'')+'</p><p style="margin-top:50px">توقيع الأستاذ(ة)　　　　　　　　 توقيع المؤسسة</p></div>','وصل استلام تسبيق');
 }
 function tpAdvanceForm(id){
  const tid=window.tpTid,x=id?tpFind(id):null;
- if(!tpCanAdvance()||!tid||id&&(!x||x.cancelledAt))return;
+ if(!tpCanAdvance()||!tid||id&&!x)return;
  const snapshot=JSON.stringify(x),dialog=document.createElement('dialog');
  dialog.dir='rtl';dialog.style.cssText='width:min(480px,94vw);border:0;border-radius:14px;background:var(--card,white);color:var(--txt,#16263a)';
  dialog.innerHTML='<form><h3>'+(x?'تعديل تسبيق':'منح تسبيق')+' — '+esc(objName(by(db.t,tid)))+'</h3><label>المبلغ بالدرهم<input name="amount" type="number" min="0.01" step="0.01" required></label><label>تاريخ الصرف<input name="date" type="date" required></label><label>شهر الخصم<input name="month" type="month" required></label><label>طريقة الأداء<select name="method">'+['cash','bank','cheque','other'].map(k=>'<option value="'+k+'">'+tpMethodName(k)+'</option>').join('')+'</select></label><label>ملاحظة<input name="note"></label><p>يُخصم التسبيق تلقائياً ويُرحّل الفائض. لا تسجّله مرة أخرى في المصاريف.</p><div class="row"><button>حفظ التسبيق</button><button type="button">رجوع</button></div></form>';
  const form=dialog.querySelector('form'),f=form.elements;
- f.amount.value=x?.amount||'';f.date.max=emciaLocalDay();f.date.value=x?.date||f.date.max;f.month.value=x?.month||window.tpMonth||nowMonth();f.method.value=x?.method||'cash';f.note.value=x?.note||'';
+ const inactive=!!x?.cancelledAt;
+ if(inactive)form.querySelector('p').textContent='سيبقى التسبيق ملغى بعد التعديل حتى تضغط على تنشيط.';
+ f.amount.value=inactive?x.originalAmount:x?.amount||'';f.date.max=emciaLocalDay();f.date.value=x?.date||f.date.max;f.month.value=x?.month||window.tpMonth||nowMonth();f.method.value=x?.method||'cash';f.note.value=x?.note||'';
  dialog.onclose=()=>dialog.remove();form.querySelector('[type=button]').onclick=()=>dialog.close();
  form.onsubmit=async ev=>{
   ev.preventDefault();
@@ -3809,13 +3825,14 @@ function tpAdvanceForm(id){
   const amount=Number(f.amount.value),date=f.date.value,month=f.month.value,method=f.method.value,note=f.note.value.trim();
   if(!Number.isFinite(amount)||amount<=0||!emciaValidDate(date)||date>emciaLocalDay()||!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)||month<date.slice(0,7))return alert('تحقق من المبلغ والتاريخ. شهر الخصم يبدأ من شهر الصرف أو بعده.');
   const duplicate=tpAdvances(tid).some(o=>o.id!==id&&!o.cancelledAt&&o.date===date&&+o.amount===amount);
-  if(!confirm((duplicate?'يوجد تسبيق بنفس المبلغ والتاريخ.\n':'')+'تأكيد تسجيل '+money(amount)+' لفائدة '+objName(by(db.t,tid))+' والخصم ابتداء من '+month+'؟'))return;
-  const row={id:id||uid(),kind:'advance',tid,amount,date,month,method,note,updatedAt:new Date().toISOString(),history:x?.history||[]};
-  row.history.push(tpEvent(row,x?'تعديل':'منح'));
+  if(!confirm(inactive?'حفظ التعديل مع إبقاء التسبيق ملغى؟':(duplicate?'يوجد تسبيق بنفس المبلغ والتاريخ.\n':'')+'تأكيد تسجيل '+money(amount)+' لفائدة '+objName(by(db.t,tid))+' والخصم ابتداء من '+month+'؟'))return;
+  const row={id:id||uid(),kind:'advance',tid,amount,date,month,method,note,updatedAt:new Date().toISOString(),history:[...(x?.history||[])]};
+  row.history.push(tpEvent(row,inactive?'تعديل تسبيق ملغى':x?'تعديل':'منح'));
   if(emciaIsSecretary()){
-   if(await tpStaffWrite(x?'update':'insert',row)){window.tpMonth=month;dialog.close();teacherpay()}
+   if(await tpStaffWrite(inactive?'edit_cancelled':x?'update':'insert',row)){window.tpMonth=month;dialog.close();teacherpay()}
    return;
   }
+  if(inactive){row.originalAmount=amount;row.amount=0;row.cancelledAt=x.cancelledAt}
   if(x)Object.assign(x,row);else db.tp.push(row);
   window.tpMonth=month;save();dialog.close();teacherpay();
  };
