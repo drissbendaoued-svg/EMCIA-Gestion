@@ -5,7 +5,7 @@
 <title>EMCIA Gestion</title>
 <script src="./emcia-translations.js"></script>
 <script src="./emcia-i18n.js"></script>
-<meta name="emcia-release" content="2026.12.31.12">
+<meta name="emcia-release" content="2026.12.31.13">
 <meta name="application-name" content="EMCIA Gestion">
 <meta name="apple-mobile-web-app-title" content="EMCIA Gestion">
 <meta name="theme-color" content="#102a43">
@@ -829,6 +829,15 @@ main .page:not(#workspace):not(#home) textarea:focus-visible{outline:2px solid #
 #ec dialog::backdrop{background:#10294177}
 @media(max-width:900px){#ec .ec-body{display:block}#ec aside{flex-direction:row}#ec aside label{padding:3px}}
 </style>
+<style>
+.arrears-alert-filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:end;margin:12px 0}
+.arrears-alert-filters>label{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;min-width:0;margin:0;font-size:13px}
+.arrears-alert-filters :is(input,select,button){box-sizing:border-box;width:100%!important;min-width:0;height:44px!important;min-height:44px!important;margin:0;padding-block:0}
+.arrears-alert-list{overflow-x:auto;max-width:100%}
+.arrears-alert-list table{width:100%;table-layout:auto}
+.arrears-alert-list td:nth-child(n+3){white-space:nowrap}
+@media(max-width:680px){.arrears-alert-filters{grid-template-columns:1fr}}
+</style>
 </head>
 <body><div id="authGate"><div class="panel"><div class="emcia-login-top"><div class="emcia-display-controls">
 <button class="emcia-theme-toggle" type="button" data-toggle-theme aria-label="التبديل إلى الوضع الليلي"></button>
@@ -845,7 +854,7 @@ main .page:not(#workspace):not(#home) textarea:focus-visible{outline:2px solid #
 <summary id="emcia-sync-indicator" data-sync-state="pending" aria-label="حالة الاتصال والمزامنة"><span aria-hidden="true"></span></summary>
 <div id="emcia-cloud-detail" aria-hidden="true"></div>
 </details>
-<button type="button" data-emcia-untranslated id="emcia-release" dir="ltr">2026.12.31.12</button>
+<button type="button" data-emcia-untranslated id="emcia-release" dir="ltr">2026.12.31.13</button>
 <span id="emcia-cloud-status" class="emcia-visually-hidden" role="status" aria-live="polite"></span>
 </div>
 </header>
@@ -5553,16 +5562,16 @@ function emciaAdministrativeAlerts(){
  panel.replaceChildren();
  const heading=document.createElement('h2');heading.textContent='التنبيهات الإدارية';
  const intro=document.createElement('p');intro.textContent='متابعة الواجبات المتبقية ومراجعة تنبيهات الأداء.';
- const filters=document.createElement('div');filters.style.cssText='display:flex;flex-wrap:wrap;align-items:end;gap:8px;margin:12px 0';
- const monthLabel=document.createElement('label');monthLabel.textContent='الشهر';monthLabel.style.cssText='display:flex;flex-direction:column;gap:4px;font-size:13px';
+ const filters=document.createElement('div');filters.className='arrears-alert-filters';
+ const monthLabel=document.createElement('label');monthLabel.textContent='الشهر';
  const monthInput=document.createElement('input');monthInput.type='month';monthInput.value=emciaArrearsMonth();monthInput.max=monthInput.value;monthLabel.appendChild(monthInput);
- const typeLabel=document.createElement('label');typeLabel.textContent='نوع التنبيه';typeLabel.style.cssText='display:flex;flex-direction:column;gap:4px;font-size:13px';
+ const typeLabel=document.createElement('label');typeLabel.textContent='نوع التنبيه';
  const typeSelect=document.createElement('select');
  [['all','جميع الحالات'],['unpaid','غير مؤدى'],['partial','أداء جزئي'],['old','متأخرات الأشهر السابقة']].forEach(([value,label])=>{const opt=document.createElement('option');opt.value=value;opt.textContent=label;typeSelect.appendChild(opt)});
  typeLabel.appendChild(typeSelect);
  const allMonths=document.createElement('button');allMonths.type='button';allMonths.textContent='جميع الأشهر';
  const count=document.createElement('p');count.style.fontWeight='bold';
- const list=document.createElement('div');
+ const list=document.createElement('div');list.className='tablewrap arrears-alert-list';
  const go=document.createElement('button');go.type='button';go.textContent='فتح متابعة المتأخرات';go.style.margin='8px';go.onclick=()=>{show('arrears')};
  filters.append(monthLabel,typeLabel,allMonths);
  panel.append(heading,intro);
@@ -5604,12 +5613,20 @@ function emciaAdministrativeAlerts(){
   count.textContent='الحالات: '+items.length+' | إجمالي المتبقي: '+money(items.reduce((sum,x)=>sum+x.remaining,0));
   list.replaceChildren();
   if(!items.length){const empty=document.createElement('p');empty.textContent='لا توجد حالات مطابقة للتصفية.';list.appendChild(empty);return}
+  const table=document.createElement('table'),head=table.createTHead().insertRow(),body=table.createTBody();
+  for(const title of ['المتعلم','الفوج','تاريخ الاستحقاق','المتبقي','حالة الأداء','متابعة']){
+   const th=document.createElement('th');th.scope='col';th.textContent=title;head.appendChild(th);
+  }
+  list.appendChild(table);
   items.slice(0,100).forEach(x=>{
-   const line=document.createElement('div');line.style.cssText='padding:9px 0;border-bottom:1px solid #ddd';
-   const description=document.createElement('span');description.textContent=x.student+' — '+x.group+' | '+x.deadline+' | '+money(x.remaining)+' | '+(x.category==='partial'?'أداء جزئي':'غير مؤدى')+(x.month<current?' (شهر سابق)':'');
+   const row=body.insertRow();
+   const status=(x.category==='partial'?'أداء جزئي':'غير مؤدى')+(x.month<current?' (شهر سابق)':'');
+   [x.student,x.group,x.deadline,money(x.remaining),status].forEach((value,i)=>{
+    const cell=row.insertCell();cell.textContent=value;if(i===2||i===3)cell.dir='ltr';
+   });
    const detail=document.createElement('button');detail.type='button';detail.textContent='متابعة';detail.style.cssText='width:auto;min-height:32px;margin:4px 8px;padding:5px 10px;font:inherit;font-size:12px';
    detail.onclick=()=>{window.arm=current;window.arq=x.student;show('arrears')};
-   line.append(description,detail);list.appendChild(line);
+   row.insertCell().appendChild(detail);
   });
   if(items.length>100){const note=document.createElement('p');note.textContent='تظهر أول 100 حالة فقط. افتح متابعة المتأخرات للاطلاع على القائمة الكاملة.';list.appendChild(note)}
  }
