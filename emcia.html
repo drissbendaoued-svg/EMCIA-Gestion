@@ -5,7 +5,7 @@
 <title>EMCIA Gestion</title>
 <script src="./emcia-translations.js"></script>
 <script src="./emcia-i18n.js"></script>
-<meta name="emcia-release" content="2026.12.31.10">
+<meta name="emcia-release" content="2026.12.31.11">
 <meta name="application-name" content="EMCIA Gestion">
 <meta name="apple-mobile-web-app-title" content="EMCIA Gestion">
 <meta name="theme-color" content="#102a43">
@@ -845,7 +845,7 @@ main .page:not(#workspace):not(#home) textarea:focus-visible{outline:2px solid #
 <summary id="emcia-sync-indicator" data-sync-state="pending" aria-label="حالة الاتصال والمزامنة"><span aria-hidden="true"></span></summary>
 <div id="emcia-cloud-detail" aria-hidden="true"></div>
 </details>
-<button type="button" data-emcia-untranslated id="emcia-release" dir="ltr">2026.12.31.10</button>
+<button type="button" data-emcia-untranslated id="emcia-release" dir="ltr">2026.12.31.11</button>
 <span id="emcia-cloud-status" class="emcia-visually-hidden" role="status" aria-live="polite"></span>
 </div>
 </header>
@@ -1068,7 +1068,7 @@ function setLang(lang){
 }
 
 const NAV_GROUPS=[
- ["academic","الإدارة",[["teachers","إضافة أستاذ"],["students","إضافة متعلم"],["groups","إضافة فوج"],["enroll","تسجيل متعلم"],["waiting","لوائح الانتظار"]]],
+ ["academic","الإدارة",[["teachers","إضافة أستاذ"],["students","تسجيل متعلم"],["groups","إضافة فوج"],["enroll","إضافة متعلم لفوج"],["waiting","لوائح الانتظار"]]],
  ["dailycat","التدبير اليومي",[["daily","التشغيل اليومي"],["alerts","التنبيهات"],["schedule","استعمال الزمن"],["attendance","الحضور والغياب"],["teacheratt","غياب الأساتذة والتعويضات"]]],
  ["finance","المالية",[["payments","الأداءات"],["advances","التسبيقات"],["cashbox","الصندوق"],["shifts","المناوبات"],["adjustments","التسوية الاستثنائية"],["teacherpay","تسوية مستحقات الأساتذة"],["expenses","المداخيل والمصاريف"],["arrears","متابعة المتأخرات"]]],
  ["managementfinance","المحاسبة والتدبير",[["financeoperations","شاشة المتابعة"],["receiptreview","مراجعة التواصيل"],["analysis","التحليل المالي"]]],
@@ -2025,7 +2025,7 @@ function students(){
  tempStudentSubjects=[];tempStudentRequests=[];
  $("#students").innerHTML=`<div class="card emcia-student-registration"><div class="row emcia-student-fields"><input id="snAr" placeholder="الاسم بالعربية"><input id="snFr" placeholder="Nom en français"><input id="sph" placeholder="الهاتف الشخصي"><input id="spa" placeholder="هاتف ولي الأمر"><input id="sland" placeholder="الهاتف الثابت"><select id="sedu"><option value="">— المستوى التعليمي —</option><option>ابتدائي</option><option>إعدادي</option><option>ثانوي</option><option>جامعي</option><option>موظف/عامل</option><option>غير ذلك</option></select><input id="sl" placeholder="المستوى أو التخصص التفصيلي"><select id="stime"><option value="">— التوقيت المفضل —</option><option value="day">نهاراً</option><option value="evening">مساءً</option><option value="both">نهاراً أو مساءً</option><option value="unspecified">غير محدد</option></select><select id="stype"><option value="new">متعلم جديد بالمؤسسة</option><option value="former">متعلم سابق بالمؤسسة</option></select><div><label>تاريخ التسجيل بالمؤسسة</label><input id="sj" type="date" value="${today()}"></div></div>
  <div style="margin-top:12px"><label><b>ملاحظات</b></label><textarea id="snote" placeholder="التوقيت المناسب للمتعلم، شروطه الخاصة أو أي ملاحظات أخرى"></textarea></div><div style="margin-top:12px"><label><b>المادة أو المواد المطلوبة</b></label><div id="studentChips" style="margin:7px 0"><span class="muted">لم تُحدد مواد بعد</span></div><div class="row emcia-student-subject-grid"><select id="studentSubjectSelect" onchange="studentSubjectChoiceChanged()">${studentSubjectPickerOptions()}</select><div id="studentOtherSubjectWrap" class="hide"><label>المادة الأخرى</label><input id="studentOtherSubject" placeholder="اكتب اسم المادة"></div><select id="studentRequestLevel" onchange="studentRequestLevelChanged()">${studentGroupedLevelOptions()}</select><input id="studentRequestLevelOther" class="hide" placeholder="اكتب المستوى أو التخصص"><button type="button" onclick="addSubjectChip('student')">+ إضافة مادة ومستوى</button></div></div>
- <div class="row" style="margin-top:12px"><button onclick="addStudent()">إضافة متعلم</button></div></div>
+ <div class="row" style="margin-top:12px"><button onclick="addStudent()">تسجيل متعلم</button></div></div>
  <div class="card emcia-student-list"><h3>لائحة المتعلمين</h3>${emciaStudentTableFilters()}<div class="emcia-student-table-scroll"><table id="studentRecordsTable"><tbody><tr><th>المتعلم</th><th>جديد/سابق</th><th>المواد المطلوبة</th><th>المستوى</th><th>الهاتف</th><th>الحالة</th><th></th></tr>${[...db.s].reverse().map(o=>`<tr data-student-id="${o.id}"><td>${esc(objName(o))}</td><td>${o.studentType==="former"?"سابق":"جديد"}</td><td>${esc(studentRequestLabels(o).join("، ")||"—")}</td><td>${esc(o.level)}</td><td>${esc(o.ph)}</td><td>${o.studyStatus==="stopped"?"متوقف منذ "+esc(o.stoppedOn||""):o.active?"نشط":"غير نشط"}</td><td class="actions"><button onclick="editStudentRegistration('${o.id}')" title="تعديل المتعلم" aria-label="تعديل المتعلم">✏️</button>${o.active?"":`<button class="ok" onclick="activateObj('s','${o.id}')">✓ تنشيط</button>`}<button class="danger" onclick="removeObj('s','${o.id}')" title="حذف المتعلم" aria-label="حذف المتعلم">🗑️</button></td></tr>`).join("")}</tbody></table></div><p id="studentListEmpty" class="muted" hidden>لا يوجد متعلمون مطابقون للتصفية المحددة</p></div>`;
 }
 function addStudent(){
@@ -2629,7 +2629,7 @@ function hideEnrollSuccess(){let x=$("#enrollSuccess");if(x)x.classList.add("hid
 function emciaEnrollFilterGroups(){let sub=$("#enrollSubjectFilter")?.value||"",lev=$("#enrollLevelFilter")?.value||"",sel=$("#eg"),previous=sel?.value||"";if(!sel)return;const levels=[...new Set(db.g.filter(g=>g.active&&(!sub||g.subject===sub)).map(g=>g.level).filter(Boolean))];const levelSel=$("#enrollLevelFilter");if(levelSel){let old=levelSel.value;levelSel.innerHTML='<option value="">— كل المستويات —</option>'+levels.map(x=>`<option value="${esc(x)}">${esc(x)}</option>`).join("");levelSel.value=levels.includes(old)?old:"";lev=levelSel.value}const groupQuery=($("#enrollGroupQuery")?.value||"").trim().toLocaleLowerCase();const matches=db.g.filter(g=>g.active&&(!sub||g.subject===sub)&&(!lev||g.level===lev)&&(!groupQuery||groupCompactName(g).toLocaleLowerCase().includes(groupQuery)));sel.innerHTML='<option value="">— اختر الفوج —</option>'+matches.map(g=>`<option value="${g.id}">${esc(groupCompactName(g))} — ${esc(g.level||"")}</option>`).join("");sel.value=matches.some(g=>g.id===previous)?previous:"";onEnrollGroupChange()}
 function emciaEnrollFilterLevel(){let sub=$("#enrollSubjectFilter")?.value||"",lev=$("#enrollLevelFilter")?.value||"",sel=$("#eg"),previous=sel?.value||"";if(!sel)return;const groupQuery=($("#enrollGroupQuery")?.value||"").trim().toLocaleLowerCase();const matches=db.g.filter(g=>g.active&&(!sub||g.subject===sub)&&(!lev||g.level===lev)&&(!groupQuery||groupCompactName(g).toLocaleLowerCase().includes(groupQuery)));sel.innerHTML='<option value="">— اختر الفوج —</option>'+matches.map(g=>`<option value="${g.id}">${esc(groupCompactName(g))} — ${esc(g.level||"")}</option>`).join("");sel.value=matches.some(g=>g.id===previous)?previous:"";onEnrollGroupChange()}
 function enroll(){
- $("#enroll").innerHTML=`<div class="card"><h3>تسجيل متعلم في فوج — تحديد الاستحقاق</h3><p class="muted">تظهر افتراضياً أسماء المتعلمين الذين اختاروا مادة الفوج أثناء التسجيل. فعّل «إظهار جميع المتعلمين» لعرض بقية الأسماء، ويمكنك كتابة بداية الاسم أو الهاتف لتصفية القائمة.</p>
+ $("#enroll").innerHTML=`<div class="card"><h3>إضافة متعلم لفوج — تحديد الاستحقاق</h3><p class="muted">تظهر افتراضياً أسماء المتعلمين الذين اختاروا مادة الفوج أثناء التسجيل. فعّل «إظهار جميع المتعلمين» لعرض بقية الأسماء، ويمكنك كتابة بداية الاسم أو الهاتف لتصفية القائمة.</p>
  <div class="row enroll-select-row"><select id="eg" onchange="onEnrollGroupChange()"><option value="">— اختر الفوج —</option>${db.g.filter(x=>x.active).map(x=>`<option value="${x.id}">${esc(groupCompactName(x))}</option>`).join("")}</select><select id="es"><option value="">— اختر المتعلم —</option></select><label class="show-all-learners"><input id="eshowall" type="checkbox" onchange="enrollStudentOptions()"> إظهار جميع المتعلمين</label><input id="esearch" placeholder="اكتب بداية الاسم (مثلاً: محـ) أو الهاتف" oninput="enrollStudentOptions()"></div><div id="enrollSuccess" class="enroll-success hidden">تم التسجيل بنجاح</div>
  <div id="einfo" class="muted" style="margin:8px 0"></div>
  <div class="row emcia-enroll-main-grid">
@@ -2639,7 +2639,7 @@ function enroll(){
  <div class="emcia-enroll-monthly-fee"><label>الواجب الشهري المعتمد من الفوج</label><input id="efd" value="اختر الفوج أولاً" disabled></div>
  <div><label>الاستثناء</label><select id="er" onchange="toggleSpecialFee()"><option value="">بدون استثناء</option><option>تخفيض</option><option>نصف شهر</option><option>التحاق متأخر</option><option>اتفاق خاص</option><option>آخر</option></select></div>
  <div id="specialFeeBox" class="hidden"><label>استحقاق استثنائي للشهر الأول</label><input id="ef" type="number" placeholder="المبلغ المستحق لهذا الشهر فقط"></div>
- <button onclick="addEnroll()">تسجيل في الفوج</button></div>
+ <button onclick="addEnroll()">إضافة متعلم لفوج</button></div>
  <p id="eSessionBillingNote" class="muted hidden">الأداء بالحصة: لا تُنشأ واجبات شهرية لهذا التسجيل. تسجيل الحصص والأداءات سيُفعّل في مرحلة لاحقة.</p>
  <div class="card emcia-enroll-discount" style="margin-top:12px;background:#f8fbff"><h4>التخفيض (اختياري)</h4><div class="row">
  <div><label id="ediscLabel">قيمة التخفيض الشهري</label><input id="edisc" type="number" min="0" value="0"></div>
