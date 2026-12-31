@@ -5,7 +5,7 @@
 <title>EMCIA Gestion</title>
 <script src="./emcia-translations.js"></script>
 <script src="./emcia-i18n.js"></script>
-<meta name="emcia-release" content="2026.12.31.11">
+<meta name="emcia-release" content="2026.12.31.12">
 <meta name="application-name" content="EMCIA Gestion">
 <meta name="apple-mobile-web-app-title" content="EMCIA Gestion">
 <meta name="theme-color" content="#102a43">
@@ -845,7 +845,7 @@ main .page:not(#workspace):not(#home) textarea:focus-visible{outline:2px solid #
 <summary id="emcia-sync-indicator" data-sync-state="pending" aria-label="حالة الاتصال والمزامنة"><span aria-hidden="true"></span></summary>
 <div id="emcia-cloud-detail" aria-hidden="true"></div>
 </details>
-<button type="button" data-emcia-untranslated id="emcia-release" dir="ltr">2026.12.31.11</button>
+<button type="button" data-emcia-untranslated id="emcia-release" dir="ltr">2026.12.31.12</button>
 <span id="emcia-cloud-status" class="emcia-visually-hidden" role="status" aria-live="polite"></span>
 </div>
 </header>
@@ -1929,7 +1929,7 @@ function emciaFilterTeacherList(){
 }
 function teachers(){
  if(!Array.isArray(tempTeacherSubjects))tempTeacherSubjects=[];
- $("#teachers").innerHTML=`<div class="card">
+ $("#teachers").innerHTML=`<div class="card"><h3>إضافة أستاذ</h3>
  <div class="row"><input id="tnAr" placeholder="الاسم بالعربية"><input id="tnFr" placeholder="Nom en français"><input id="tph" placeholder="الهاتف الشخصي"><input id="taddr" placeholder="عنوان السكن"></div>
  <div class="emcia-teacher-subjects-row" style="margin-top:12px"><div class="emcia-teacher-subjects-picker"><label><b>المادة أو المواد التي يدرسها الأستاذ</b></label><div class="row"><select id="teacherSubjectSelect" onchange="teacherSubjectChoiceChanged()">${teacherSubjectPickerOptions()}</select><div id="teacherOtherSubjectWrap" class="hide"><label>المادة الأخرى</label><input id="teacherOtherSubject" placeholder="اكتب اسم المادة"></div><button type="button" onclick="addSubjectChip('teacher')">+ إضافة مادة</button></div></div><div class="emcia-teacher-subjects-selected"><div id="teacherChips"><span class="muted">لم تُحدد مواد بعد</span></div></div></div>
  <div style="margin-top:12px"><label><b>ملاحظات</b></label><textarea id="tnote" placeholder="التوقيت المناسب للأستاذ، شروطه الخاصة أو أي ملاحظات أخرى"></textarea></div><div class="row" style="margin-top:12px"><button onclick="addTeacher()">إضافة أستاذ</button></div></div>
@@ -2023,7 +2023,7 @@ function emciaTableFilter(inputId,tableId){
 function emciaStudentTableFilters(){return `<div class="row emcia-student-list-filters" style="margin:10px 0"><input id="studentTableQuery" placeholder="بحث باسم المتعلم أو الهاتف" oninput="emciaTableFilter('studentTableQuery','studentRecordsTable')"><select id="studentTableQueryGroup" onchange="emciaTableFilter('studentTableQuery','studentRecordsTable')"><option value="">— جميع الأفواج —</option>${db.g.filter(g=>g.active!==false).map(g=>`<option value="${g.id}">${esc(groupCompactName(g))}</option>`).join("")}</select><select id="studentTableQueryStatus" onchange="emciaTableFilter('studentTableQuery','studentRecordsTable')"><option value="">جميع الحالات</option><option value="active">نشط</option><option value="inactive">غير نشط</option></select></div>`}
 function students(){
  tempStudentSubjects=[];tempStudentRequests=[];
- $("#students").innerHTML=`<div class="card emcia-student-registration"><div class="row emcia-student-fields"><input id="snAr" placeholder="الاسم بالعربية"><input id="snFr" placeholder="Nom en français"><input id="sph" placeholder="الهاتف الشخصي"><input id="spa" placeholder="هاتف ولي الأمر"><input id="sland" placeholder="الهاتف الثابت"><select id="sedu"><option value="">— المستوى التعليمي —</option><option>ابتدائي</option><option>إعدادي</option><option>ثانوي</option><option>جامعي</option><option>موظف/عامل</option><option>غير ذلك</option></select><input id="sl" placeholder="المستوى أو التخصص التفصيلي"><select id="stime"><option value="">— التوقيت المفضل —</option><option value="day">نهاراً</option><option value="evening">مساءً</option><option value="both">نهاراً أو مساءً</option><option value="unspecified">غير محدد</option></select><select id="stype"><option value="new">متعلم جديد بالمؤسسة</option><option value="former">متعلم سابق بالمؤسسة</option></select><div><label>تاريخ التسجيل بالمؤسسة</label><input id="sj" type="date" value="${today()}"></div></div>
+ $("#students").innerHTML=`<div class="card emcia-student-registration"><h3>تسجيل متعلم</h3><div class="row emcia-student-fields"><input id="snAr" placeholder="الاسم بالعربية"><input id="snFr" placeholder="Nom en français"><input id="sph" placeholder="الهاتف الشخصي"><input id="spa" placeholder="هاتف ولي الأمر"><input id="sland" placeholder="الهاتف الثابت"><select id="sedu"><option value="">— المستوى التعليمي —</option><option>ابتدائي</option><option>إعدادي</option><option>ثانوي</option><option>جامعي</option><option>موظف/عامل</option><option>غير ذلك</option></select><input id="sl" placeholder="المستوى أو التخصص التفصيلي"><select id="stime"><option value="">— التوقيت المفضل —</option><option value="day">نهاراً</option><option value="evening">مساءً</option><option value="both">نهاراً أو مساءً</option><option value="unspecified">غير محدد</option></select><select id="stype"><option value="new">متعلم جديد بالمؤسسة</option><option value="former">متعلم سابق بالمؤسسة</option></select><div><label>تاريخ التسجيل بالمؤسسة</label><input id="sj" type="date" value="${today()}"></div></div>
  <div style="margin-top:12px"><label><b>ملاحظات</b></label><textarea id="snote" placeholder="التوقيت المناسب للمتعلم، شروطه الخاصة أو أي ملاحظات أخرى"></textarea></div><div style="margin-top:12px"><label><b>المادة أو المواد المطلوبة</b></label><div id="studentChips" style="margin:7px 0"><span class="muted">لم تُحدد مواد بعد</span></div><div class="row emcia-student-subject-grid"><select id="studentSubjectSelect" onchange="studentSubjectChoiceChanged()">${studentSubjectPickerOptions()}</select><div id="studentOtherSubjectWrap" class="hide"><label>المادة الأخرى</label><input id="studentOtherSubject" placeholder="اكتب اسم المادة"></div><select id="studentRequestLevel" onchange="studentRequestLevelChanged()">${studentGroupedLevelOptions()}</select><input id="studentRequestLevelOther" class="hide" placeholder="اكتب المستوى أو التخصص"><button type="button" onclick="addSubjectChip('student')">+ إضافة مادة ومستوى</button></div></div>
  <div class="row" style="margin-top:12px"><button onclick="addStudent()">تسجيل متعلم</button></div></div>
  <div class="card emcia-student-list"><h3>لائحة المتعلمين</h3>${emciaStudentTableFilters()}<div class="emcia-student-table-scroll"><table id="studentRecordsTable"><tbody><tr><th>المتعلم</th><th>جديد/سابق</th><th>المواد المطلوبة</th><th>المستوى</th><th>الهاتف</th><th>الحالة</th><th></th></tr>${[...db.s].reverse().map(o=>`<tr data-student-id="${o.id}"><td>${esc(objName(o))}</td><td>${o.studentType==="former"?"سابق":"جديد"}</td><td>${esc(studentRequestLabels(o).join("، ")||"—")}</td><td>${esc(o.level)}</td><td>${esc(o.ph)}</td><td>${o.studyStatus==="stopped"?"متوقف منذ "+esc(o.stoppedOn||""):o.active?"نشط":"غير نشط"}</td><td class="actions"><button onclick="editStudentRegistration('${o.id}')" title="تعديل المتعلم" aria-label="تعديل المتعلم">✏️</button>${o.active?"":`<button class="ok" onclick="activateObj('s','${o.id}')">✓ تنشيط</button>`}<button class="danger" onclick="removeObj('s','${o.id}')" title="حذف المتعلم" aria-label="حذف المتعلم">🗑️</button></td></tr>`).join("")}</tbody></table></div><p id="studentListEmpty" class="muted" hidden>لا يوجد متعلمون مطابقون للتصفية المحددة</p></div>`;
@@ -2446,7 +2446,7 @@ function emciaWaitStudentCard(item){
 }
 function waiting(){
  const requests=db.s.filter(s=>s.active!==false).flatMap(emciaWaitingRequests),mats=[...new Set(requests.map(x=>x.material))].sort((a,b)=>a.localeCompare(b,'ar'));
- $("#waiting").innerHTML='<div class="card emcia-waiting-filters"><div class="row emcia-waiting-filter-grid"><div><label>'+('المادة')+'</label><select id="wlMat" onchange="emciaWaitRefreshLevels();waitingRefresh()"><option value="">'+('كل المواد')+'</option>'+mats.map(m=>'<option value="'+esc(m)+'">'+esc(m)+'</option>').join('')+'</select></div><div><label>'+('المستوى أو التخصص')+'</label><select id="wlLevel" onchange="waitingRefresh()"></select></div><div><label>'+('التوقيت المفضل')+'</label><select id="wlTime" onchange="waitingRefresh()">'+[['','جميع التوقيتات'],['day','نهاراً'],['evening','مساءً'],['both','نهاراً أو مساءً'],['unspecified','غير محدد']].map(([v,t])=>'<option value="'+v+'">'+(t)+'</option>').join('')+'</select></div><div><label>'+('البحث بالاسم أو الهاتف')+'</label><input id="wlStudentSearch" placeholder="'+('اسم المتعلم أو رقم الهاتف')+'" oninput="waitingRefresh()"></div></div><p class="muted">'+('كل مجموعة أدناه تخص مادة ومستوى محددين. توافق التوقيت والأستاذ ضروري قبل فتح فوج، والأعداد لا تعني إنشاء فوج تلقائياً.')+'</p></div><div id="wlBody"></div><div class="card"><h3>'+('ملخص عام حسب المادة والمستوى')+'</h3><div id="waitingSummary"></div></div>';
+ $("#waiting").innerHTML='<div class="card emcia-waiting-filters"><h3>لوائح الانتظار</h3><div class="row emcia-waiting-filter-grid"><div><label>'+('المادة')+'</label><select id="wlMat" onchange="emciaWaitRefreshLevels();waitingRefresh()"><option value="">'+('كل المواد')+'</option>'+mats.map(m=>'<option value="'+esc(m)+'">'+esc(m)+'</option>').join('')+'</select></div><div><label>'+('المستوى أو التخصص')+'</label><select id="wlLevel" onchange="waitingRefresh()"></select></div><div><label>'+('التوقيت المفضل')+'</label><select id="wlTime" onchange="waitingRefresh()">'+[['','جميع التوقيتات'],['day','نهاراً'],['evening','مساءً'],['both','نهاراً أو مساءً'],['unspecified','غير محدد']].map(([v,t])=>'<option value="'+v+'">'+(t)+'</option>').join('')+'</select></div><div><label>'+('البحث بالاسم أو الهاتف')+'</label><input id="wlStudentSearch" placeholder="'+('اسم المتعلم أو رقم الهاتف')+'" oninput="waitingRefresh()"></div></div><p class="muted">'+('كل مجموعة أدناه تخص مادة ومستوى محددين. توافق التوقيت والأستاذ ضروري قبل فتح فوج، والأعداد لا تعني إنشاء فوج تلقائياً.')+'</p></div><div id="wlBody"></div><div class="card"><h3>'+('ملخص عام حسب المادة والمستوى')+'</h3><div id="waitingSummary"></div></div>';
  emciaWaitRefreshLevels();waitingRefresh();
 }
 function emciaWaitRefreshLevels(){
@@ -2507,7 +2507,7 @@ function emciaFilterGroupList(){
 }
 
 function groups(){
- $("#groups").innerHTML=`<div class="card">
+ $("#groups").innerHTML=`<div class="card"><h3>إضافة فوج</h3>
  <div class="row">
  <select id="gcat" onchange="refreshGroupByCategory()">${groupCategoryOptions()}</select>
  <select id="gsub" onchange="refreshGroupBySubject()">${groupKnownSubjectOptions()}</select>
