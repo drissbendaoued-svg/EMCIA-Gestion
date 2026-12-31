@@ -5,7 +5,7 @@
 <title>EMCIA Gestion</title>
 <script src="./emcia-translations.js"></script>
 <script src="./emcia-i18n.js"></script>
-<meta name="emcia-release" content="2026.12.30.1">
+<meta name="emcia-release" content="2026.12.31.1">
 <meta name="application-name" content="EMCIA Gestion">
 <meta name="apple-mobile-web-app-title" content="EMCIA Gestion">
 <meta name="theme-color" content="#102a43">
@@ -846,7 +846,7 @@ main .page:not(#workspace):not(#home) textarea:focus-visible{outline:2px solid #
 <summary id="emcia-sync-indicator" data-sync-state="pending" aria-label="حالة الاتصال والمزامنة"><span aria-hidden="true"></span></summary>
 <div id="emcia-cloud-detail" aria-hidden="true"></div>
 </details>
-<button type="button" data-emcia-untranslated id="emcia-release" dir="ltr">2026.12.30.1</button>
+<button type="button" data-emcia-untranslated id="emcia-release" dir="ltr">2026.12.31.1</button>
 <span id="emcia-cloud-status" class="emcia-visually-hidden" role="status" aria-live="polite"></span>
 </div>
 </header>
@@ -2043,9 +2043,48 @@ function emciaEditStudy(id){
  document.getElementById('studyEditor')?.remove();
  const box=document.createElement('div');box.id='studyEditor';box.className='card';
  box.innerHTML=`<h3>تعديل المتعلم — ${esc(objName(o))}</h3><div class="row"><div><label>الاسم بالعربية</label><input id="studyNameAr" value="${esc(o.nAr||o.n||'')}"></div><div><label>Nom en français</label><input id="studyNameFr" value="${esc(o.nFr||'')}"></div></div><div id="studyStopFields" ${o.studyStatus==='stopped'?'':'hidden'}><div class="row"><div><label>التوقف في</label><select id="studyStopGroup"><option value="all">جميع الأفواج</option>${db.e.filter(e=>e.sid===id&&e.active!==false).map(e=>`<option value="${esc(e.id)}">${esc(by(db.g,e.gid)?.n||e.gid)}</option>`).join("")}</select></div><div><label>آخر يوم للدراسة (مشمول)</label><input id="studyEnd" type="date" value="${esc(o.stoppedOn||today())}"></div><div><label>سبب التوقف</label><input id="studyReason" value="${esc(o.stopReason||'')}"></div><div><label>واجب شهر التوقف</label><select id="studyStopCharge"><option value="no" ${(o.stopMonthCharge||"no")==="no"?"selected":""}>لا يُحتسب واجب الشهر</option><option value="yes" ${o.stopMonthCharge==="yes"?"selected":""}>يُحتسب واجب الشهر</option></select></div></div><p class="muted">عند اختيار فوج واحد، تتوقف واجباته فقط وتبقى بقية الأفواج نشيطة. تبقى الديون والمقبوضات السابقة محفوظة. لتخفيض واجب الشهر الأخير حسب الحصص، سجّل أداء «تسوية». المبالغ المدفوعة عن أشهر بعد التوقف تبقى رصيداً يحتاج مراجعة أو إرجاعاً.</p></div><div class="row emcia-study-editor-actions"><div><label>حالة الدراسة</label><select id="studyStatus" onchange="document.getElementById('studyStopFields').hidden=this.value!=='stopped'"><option value="active">مستمر في الدراسة</option><option value="stopped" ${o.studyStatus==='stopped'?'selected':''}>متوقف عن الدراسة</option></select></div><button onclick="emciaSaveStudy('${id}')">حفظ التعديل</button><button class="secondary" onclick="document.getElementById('studyEditor').remove()">إلغاء</button></div>`;
+ for(const e of db.e.filter(e=>e.sid===id&&e.stopExceptions?.length)){
+  for(const audit of e.stopExceptions){
+   const log=document.createElement('p');log.className='muted';
+   log.textContent=['استثناء حضور بعد التوقف',by(db.g,e.gid)?.n,audit.end,audit.sessions.map(a=>a.date).join('، '),audit.actor,new Date(audit.at).toLocaleString(),audit.reason].join(' · ');
+   box.appendChild(log);
+  }
+ }
  document.getElementById('students').prepend(box);box.scrollIntoView?.({block:'start'});
 }
-function emciaSaveStudy(id){
+function emciaStopReview(id,end,selected,affected,conflicts,key){
+ const dialog=document.createElement('dialog');
+ const t=(a,f,en)=>LANG==='fr'?f:LANG==='en'?en:a;
+ dialog.id='studyStopReview';
+ dialog.style.cssText='width:min(94vw,540px);max-height:90vh;overflow:auto;border:1px solid var(--line);border-radius:16px;padding:20px;color:var(--txt);background:var(--card);direction:inherit';
+ const title=t('حضور بعد تاريخ التوقف','Présences après la date de fin','Attendance after the end date');
+ dialog.setAttribute('aria-label',title);
+ dialog.innerHTML=`<h3>${title}</h3><p><b>${esc(objName(by(db.s,id)))}</b> · <bdi>${esc(end)}</bdi></p>
+ ${affected.map(e=>{const marks=conflicts.filter(a=>a.gid===e.gid);return `<p><strong>${esc(by(db.g,e.gid)?.n||e.gid)}</strong> · ${t('الحصص اللاحقة','Séances ultérieures','Later sessions')} (${marks.length})<br><bdi>${marks.map(a=>esc(a.date)).join(' · ')}</bdi></p>`}).join('')}
+ <p>${t('سيُحفظ الحضور دون احتساب واجب إضافي عن هذه الحصص. يبقى اختيار واجب شهر التوقف كما هو.','Les présences seront conservées sans frais supplémentaires. Le choix du mois de fin reste inchangé.','Attendance will be kept without extra charges. The selected end-month billing rule still applies.')}</p>
+ <p>${esc($('#studyStopCharge').selectedOptions[0].textContent)}</p>
+ <form><label>${t('سبب الاستثناء (إلزامي)','Motif obligatoire','Reason required')}<textarea required maxlength="400" rows="2"></textarea></label>
+ <button type="submit" class="ok">${t('تأكيد التوقيف مع حفظ الحضور','Confirmer et conserver les présences','Confirm and retain attendance')}</button>
+ <button type="button" class="secondary" data-edit>${t('تعديل تاريخ التوقف','Modifier la date','Edit end date')}</button>
+ <button type="button" class="secondary" data-cancel>${t('إلغاء العملية','Annuler','Cancel')}</button></form>`;
+ const reason=dialog.querySelector('textarea');
+ reason.value=$('#studyReason').value.trim();
+ const editor=$('#studyEditor');
+ const dismiss=()=>{dialog.close();dialog.remove()};
+ dialog.oncancel=ev=>{ev.preventDefault();dismiss()};
+ dialog.querySelector('[data-cancel]').onclick=dismiss;
+ dialog.querySelector('[data-edit]').onclick=()=>{dismiss();$('#studyEnd')?.focus()};
+ dialog.querySelector('form').onsubmit=ev=>{
+  ev.preventDefault();
+  const note=reason.value.trim();
+  if(!note){reason.value='';reason.reportValidity();return}
+  dismiss();
+  if(!editor||editor!==$('#studyEditor')||$('#studyStatus').value!=='stopped'||$('#studyEnd').value!==end||$('#studyStopGroup').value!==selected)return;
+  emciaSaveStudy(id,{key,note});
+ };
+ document.body.appendChild(dialog);dialog.showModal();
+}
+function emciaSaveStudy(id,review=null){
  const o=by(db.s,id);if(!o)return;
  const status=$('#studyStatus').value,end=$('#studyEnd').value,ar=$('#studyNameAr').value.trim(),fr=$('#studyNameFr').value.trim();
  if(!ar&&!fr)return alert('أدخل اسم المتعلم');
@@ -2058,9 +2097,19 @@ function emciaSaveStudy(id){
   if(!affected.length)return alert('لا يوجد تسجيل نشيط في الفوج المحدد.');
   if(affected.some(e=>e.start&&end<e.start))return alert('تاريخ التوقف يسبق بداية التسجيل في الفوج.');
   if(db.sc.some(x=>x.sid===id&&x.date>end&&x.date<=today()&&affected.some(e=>e.gid===x.gid)))return alert('توجد حصة منجزة بعد تاريخ التوقف. راجع التاريخ أو الحصة أولاً.');
-  if(affected.some(e=>db.at2.some(a=>a.sid===id&&a.gid===e.gid&&a.date>end&&['present','late','leftEarly'].includes(a.status))||db.att.some(a=>a.sid===id&&a.gid===e.gid&&a.date>end&&['present','late','leftEarly'].includes(a.status))))return alert('يوجد حضور مسجل بعد تاريخ التوقف. صحح التاريخ أو سجل الحضور أولاً.');
   if(affected.some(e=>db.tp.some(t=>t.tid===by(db.g,e.gid)?.tid&&t.month>end.slice(0,7)&&+t.amount>0)&&db.p.some(p=>p.sid===id&&p.gid===e.gid&&paymentAllocations(p).some(a=>a.month>end.slice(0,7)))))return alert('توجد مستحقات أستاذ مؤداة عن فترة بعد التوقف. راجع التسوية المالية قبل تغييرها.');
-  affected.forEach(e=>{db.p.filter(p=>p.sid===id&&p.gid===e.gid&&!p.enrollmentId).forEach(p=>{p.enrollmentId=e.id});Object.assign(e,{stopMonthCharge:$("#studyStopCharge").value,end,active:false,endReason:$('#studyReason').value.trim(),endedAt:new Date().toISOString()})});
+  const conflicts=emciaAttendanceRecords().filter(a=>a.sid===id&&a.date>end&&affected.some(e=>e.gid===a.gid)&&['present','late','leftEarly'].includes(a.status)).sort((a,b)=>a.date.localeCompare(b.date));
+  if(conflicts.length){
+   const role=window.EMCIA_CURRENT_ROLE,actor=window.EMCIA_I18N?.accountDisplayName||role;
+   if(!['director','accountant','secretary_morning','secretary_evening'].includes(role))return alert('لا توجد صلاحية لاعتماد الاستثناء.');
+   const key=JSON.stringify([id,end,selected,$('#studyStopCharge').value,actor,role,affected.map(e=>e.id),conflicts.map(a=>[a.gid,a.date,a.ref,a.status,a.id])]);
+   if(review?.key!==key||!review.note?.trim())return emciaStopReview(id,end,selected,affected,conflicts,key);
+   for(const e of affected){
+    const sessions=conflicts.filter(a=>a.gid===e.gid).map(a=>({date:a.date,ref:a.ref||'',status:a.status,recordId:a.id||''}));
+    if(sessions.length)(e.stopExceptions??=[]).push({end,charge:$('#studyStopCharge').value,actor,role,at:new Date().toISOString(),reason:review.note,sessions});
+   }
+  }else if(review)return alert('تغيّر سجل الحضور. راجع المعطيات وأعد الحفظ.');
+  affected.forEach(e=>{db.p.filter(p=>p.sid===id&&p.gid===e.gid&&!p.enrollmentId).forEach(p=>{p.enrollmentId=e.id});Object.assign(e,{stopMonthCharge:$("#studyStopCharge").value,end,active:false,endReason:$('#studyReason').value.trim()||review?.note||'',endedAt:new Date().toISOString()})});
   affected.forEach(e=>e.stopMonthCharge=$('#studyStopCharge').value);
   if(!db.e.some(e=>e.sid===id&&e.active!==false))Object.assign(o,{studyStatus:'stopped',stoppedOn:end,stopMonthCharge:$('#studyStopCharge').value,stopReason:$('#studyReason').value.trim()});
  }
