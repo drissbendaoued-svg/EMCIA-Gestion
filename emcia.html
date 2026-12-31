@@ -5,7 +5,7 @@
 <title>EMCIA Gestion</title>
 <script src="./emcia-translations.js"></script>
 <script src="./emcia-i18n.js"></script>
-<meta name="emcia-release" content="2026.12.31.15">
+<meta name="emcia-release" content="2026.12.31.16">
 <meta name="application-name" content="EMCIA Gestion">
 <meta name="apple-mobile-web-app-title" content="EMCIA Gestion">
 <meta name="theme-color" content="#102a43">
@@ -857,7 +857,7 @@ main .page:not(#workspace):not(#home) textarea:focus-visible{outline:2px solid #
 <summary id="emcia-sync-indicator" data-sync-state="pending" aria-label="حالة الاتصال والمزامنة"><span aria-hidden="true"></span></summary>
 <div id="emcia-cloud-detail" aria-hidden="true"></div>
 </details>
-<button type="button" data-emcia-untranslated id="emcia-release" dir="ltr">2026.12.31.15</button>
+<button type="button" data-emcia-untranslated id="emcia-release" dir="ltr">2026.12.31.16</button>
 <span id="emcia-cloud-status" class="emcia-visually-hidden" role="status" aria-live="polite"></span>
 </div>
 </header>
@@ -3691,12 +3691,34 @@ function emciaObligationDueDate(month,day){
 function emciaObligationTerms(rule,month){return (rule.versions||[]).filter(x=>x.from<=month).sort((a,b)=>b.from.localeCompare(a.from))[0]||null}
 function emciaObligationRows(date=emciaLocalDay(),selectedMonth=''){
  if(!emciaCanViewManagement())return [];
- const rows=[],through=selectedMonth||monthShift(date.slice(0,7),1);
+ const rows=[],through=selectedMonth||monthShift(date.slice(0,7),1); 
+ const payments=new Map(),categories=new Map();
+ const key=(m,id)=>JSON.stringify([m,id]);
+ const normalize=v=>String(v||'').trim().replace(/\s+/g,' ').toLowerCase();
+ for(const expense of db.x||[]){
+  if(expense.voidedAt||expense.cancelledAt||expense.deletedAt||!(+expense.a>0)||(expense.date||expense.month+'-01')>date)continue;
+  const month=expense.obligationId?expense.obligationMonth:emciaAccountingMonth(expense);
+  if(!month||selectedMonth&&month!==selectedMonth)continue;
+  let id=expense.obligationId;
+  if(!id){
+   const cat=normalize(expense.cat),bucket=key(month,cat);
+   if(!cat)continue;
+   if(!categories.has(bucket))categories.set(bucket,(db.obligations||[]).filter(rule=>
+    normalize(rule.cat)===cat&&rule.start<=month&&(!rule.end||rule.end>=month)&&emciaObligationTerms(rule,month)));
+   const candidates=categories.get(bucket);
+   const exact=candidates.filter(rule=>normalize(rule.n)&&normalize(rule.n)===normalize(expense.note));
+   if(exact.length===1)id=exact[0].id;
+   else if(candidates.length===1&&!['أخرى','معدات','إصلاحات','إشهار','أمسية','المنزل'].includes(cat))id=candidates[0].id;
+   else continue;
+  }
+  const k=key(month,id);
+  payments.set(k,(payments.get(k)||0)+Math.round(+expense.a*100));
+ }
  for(const rule of db.obligations||[]){
   for(let month=selectedMonth||rule.start;month&&month<=through;month=monthShift(month,1)){
    if(month<rule.start||rule.end&&month>rule.end)continue;
    const terms=emciaObligationTerms(rule,month);if(!terms)continue;
-   const dueDate=emciaObligationDueDate(month,terms.day),paid=db.x.filter(x=>x.obligationId===rule.id&&x.obligationMonth===month&&(x.date||x.month+'-01')<=date).reduce((sum,x)=>sum+(+x.a||0),0);
+   const dueDate=emciaObligationDueDate(month,terms.day),paid=(payments.get(key(month,rule.id))||0)/100;
    const amount=+terms.amount||0,remaining=Math.max(0,Math.round((amount-paid)*100)/100),settled=amount>0?remaining<0.005:paid>0;
    const days=Math.round((new Date(dueDate+'T12:00:00Z')-new Date(date+'T12:00:00Z'))/86400000);
    const status=settled?'paid':days<0?'overdue':days===0?'today':days<=terms.lead?'soon':'future';
@@ -3705,10 +3727,13 @@ function emciaObligationRows(date=emciaLocalDay(),selectedMonth=''){
  }
  return rows.sort((a,b)=>a.dueDate.localeCompare(b.dueDate)||a.rule.n.localeCompare(b.rule.n));
 }
+function emciaObligationLabel(rule){
+ return rule.cat&&rule.cat!==rule.n?rule.n+' — '+rule.cat:rule.n;
+}
 function emciaObligationAlertsHTML(date=emciaLocalDay()){
  if(!emciaCanViewManagement())return '';
  const rows=emciaObligationRows(date).filter(x=>['overdue','today','soon'].includes(x.status)),late=rows.some(x=>x.status==='overdue');
- return '<div class="card emcia-obligation-alerts" style="border:2px solid '+(rows.length?(late?'#b91c1c':'#b45309'):'#cbd5e1')+';background:'+(rows.length?'#fff7ed':'#fff')+'"><h3 style="font-weight:750">🔔 تذكير بالالتزامات المالية — '+rows.length+' تنبيه</h3>'+(rows.length?'<div style="overflow-x:auto"><table><tr><th>الالتزام</th><th>الموعد</th><th>المتبقي</th><th>الحالة</th><th></th></tr>'+rows.map(x=>'<tr><td>'+esc(x.rule.n)+'</td><td>'+x.dueDate+'</td><td>'+(x.amount?money(x.remaining):'يحدد عند الأداء')+'</td><td>'+({overdue:'متأخر',today:'مستحق اليوم',soon:'اقترب الموعد'}[x.status])+'</td><td><button type="button" onclick="emciaPayObligation(\''+x.rule.id+'\',\''+x.month+'\')">تسجيل المصروف</button></td></tr>').join('')+'</table></div>':'<p>لا توجد التزامات تستدعي التذكير حالياً.</p>')+'<button type="button" class="secondary" onclick="show(\'expenses\');document.getElementById(\'obligationsManager\')?.scrollIntoView?.({block:\'start\'})">ضبط المواعيد الشهرية</button></div>';
+ return '<div class="card emcia-obligation-alerts" style="border:2px solid '+(rows.length?(late?'#b91c1c':'#b45309'):'#cbd5e1')+';background:'+(rows.length?'#fff7ed':'#fff')+'"><h3 style="font-weight:750">🔔 تذكير بالالتزامات المالية — '+rows.length+' تنبيه</h3>'+(rows.length?'<div style="overflow-x:auto"><table><tr><th>الالتزام</th><th>الموعد</th><th>المتبقي</th><th>الحالة</th><th></th></tr>'+rows.map(x=>'<tr><td>'+esc(emciaObligationLabel(x.rule))+'</td><td>'+x.dueDate+'</td><td>'+(x.amount?money(x.remaining):'يحدد عند الأداء')+'</td><td>'+({overdue:'متأخر',today:'مستحق اليوم',soon:'اقترب الموعد'}[x.status])+'</td><td><button type="button" onclick="emciaPayObligation(\''+x.rule.id+'\',\''+x.month+'\')">ربط أو تسجيل مصروف</button></td></tr>').join('')+'</table></div>':'<p>لا توجد التزامات تستدعي التذكير حالياً.</p>')+'<button type="button" class="secondary" onclick="show(\'expenses\');document.getElementById(\'obligationsManager\')?.scrollIntoView?.({block:\'start\'})">ضبط المواعيد الشهرية</button></div>';
 }
 function emciaRefreshObligationAlerts(){
  if(!emciaCanViewManagement())return;
@@ -3727,7 +3752,7 @@ function emciaObligationsHTML(){
  const selected=rule?.cat||'الكراء',rows=emciaObligationRows(emciaLocalDay(),month);
  const pending=window.pendingObligation;
  const link=pending?'<div class="card" style="border:2px solid #b45309"><strong>تسجيل أداء: '+esc(pending.label)+' — '+pending.month+'</strong><p>أدخل المبلغ المدفوع فعلياً كتسجيل مصروف، أو اربط مصروفاً سبق تسجيله أدناه.</p><select id="obligationExisting"><option value="">— اختر مصروفاً مسجلاً —</option>'+db.x.filter(x=>!x.obligationId).slice().reverse().map(x=>'<option value="'+x.id+'">'+esc(x.date||x.month)+' — '+esc(x.cat)+' — '+money(x.a)+' — '+esc(x.note||'')+'</option>').join('')+'</select><button type="button" onclick="emciaLinkObligationExpense()">ربط المصروف المحدد</button><button type="button" class="secondary" onclick="window.pendingObligation=null;expenses()">إلغاء الربط</button></div>':'';
- return link+'<div class="card" id="obligationsManager"><h3 style="font-weight:750">تذكير بالالتزامات المالية</h3><p class="muted">تظهر التنبيهات داخل التطبيق للمدير والمحاسب. لا تُسجّل مصاريف تلقائياً. اترك المبلغ فارغاً للفواتير المتغيرة؛ يختفي تذكيرها بعد تسجيل المصروف وربطه.</p><div id="obligationForm"><h3>＋ '+(rule?'تعديل التزام':'إضافة موعد شهري')+'</h3><div class="row"><div><label>النوع</label><select id="obCat">'+[...new Set([...expenseCats,...(selected&&!expenseCats.includes(selected)?[selected]:[])])].map(c=>'<option '+(c===selected?'selected':'')+'>'+esc(c)+'</option>').join('')+'</select></div><div><label>الاسم / اسم المستخدم</label><input id="obName" value="'+esc(rule?.n||'')+'" placeholder="مثال: راتب المستخدم — الاسم"></div><div><label>المبلغ المستحق (اختياري)</label><input id="obAmount" type="number" min="0" step="0.01" value="'+(terms?.amount||'')+'"></div><div><label>يوم الاستحقاق من الشهر</label><input id="obDay" type="number" min="1" max="31" value="'+(terms?.day||'')+'"></div><div><label>التذكير قبل الموعد بالأيام</label><input id="obLead" type="number" min="0" max="31" value="'+(terms?.lead??3)+'"></div><div><label>'+(rule?'شهر تطبيق التعديل':'بداية التذكير')+'</label><input id="obStart" type="month" value="'+(rule?month:nowMonth())+'"></div></div><p class="muted">اليوم 29 أو 30 أو 31 يصبح آخر يوم في الشهر الأقصر. التعديل يطبق من الشهر المختار؛ تبقى شروط الأشهر الأقدم محفوظة.</p><button type="button" onclick="emciaSaveObligation()">حفظ الموعد</button>'+(rule?'<button type="button" class="secondary" onclick="window.obligationEditId=\'\';expenses()">إلغاء التعديل</button>':'')+'</div><div class="emcia-date-field"><label>شهر المتابعة</label><input type="month" value="'+month+'" onchange="window.obligationMonth=this.value;expenses()"></div><div style="overflow-x:auto"><table><tr><th>الالتزام</th><th>الموعد</th><th>المستحق</th><th>المؤدى</th><th>الحالة</th><th></th></tr>'+rows.map(x=>'<tr><td>'+esc(x.rule.n)+'</td><td>'+x.dueDate+'</td><td>'+(x.amount?money(x.amount):'غير محدد')+'</td><td>'+money(x.paid)+'</td><td>'+({paid:'مؤدى',overdue:'متأخر',today:'مستحق اليوم',soon:'اقترب الموعد',future:'قادم'}[x.status])+(x.rule.end?' — يتوقف بعد '+x.rule.end:'')+'</td><td><button type="button" onclick="window.obligationEditId=\''+x.rule.id+'\';expenses()">تعديل</button>'+(x.status!=='paid'?'<button type="button" onclick="emciaPayObligation(\''+x.rule.id+'\',\''+x.month+'\')">تسجيل المصروف</button>':'')+(!x.rule.end?'<button type="button" class="secondary" onclick="emciaStopObligation(\''+x.rule.id+'\')">إيقاف من الشهر المقبل</button>':'')+'</td></tr>').join('')+'</table></div>'+(rows.length?'':'<p>لا توجد مواعيد مسجلة لهذا الشهر.</p>')+'</div>'+emciaObligationAlertsHTML();
+ return link+'<div class="card" id="obligationsManager"><h3 style="font-weight:750">تذكير بالالتزامات المالية</h3><p class="muted">تظهر التنبيهات داخل التطبيق للمدير والمحاسب. تُحتسب المصاريف المسجلة حسب الشهر والنوع. عند الالتباس أو اختلاف الشهر، اختر «ربط أو تسجيل مصروف» لربط مصروف موجود دون تكراره. تظهر في التنبيهات الالتزامات غير المسددة فقط.</p><div id="obligationForm"><h3>＋ '+(rule?'تعديل التزام':'إضافة موعد شهري')+'</h3><div class="row"><div><label>النوع</label><select id="obCat">'+[...new Set([...expenseCats,...(selected&&!expenseCats.includes(selected)?[selected]:[])])].map(c=>'<option '+(c===selected?'selected':'')+'>'+esc(c)+'</option>').join('')+'</select></div><div><label>الاسم / اسم المستخدم</label><input id="obName" value="'+esc(rule?.n||'')+'" placeholder="مثال: راتب المستخدم — الاسم"></div><div><label>المبلغ المستحق (اختياري)</label><input id="obAmount" type="number" min="0" step="0.01" value="'+(terms?.amount||'')+'"></div><div><label>يوم الاستحقاق من الشهر</label><input id="obDay" type="number" min="1" max="31" value="'+(terms?.day||'')+'"></div><div><label>التذكير قبل الموعد بالأيام</label><input id="obLead" type="number" min="0" max="31" value="'+(terms?.lead??3)+'"></div><div><label>'+(rule?'شهر تطبيق التعديل':'بداية التذكير')+'</label><input id="obStart" type="month" value="'+(rule?month:nowMonth())+'"></div></div><p class="muted">اليوم 29 أو 30 أو 31 يصبح آخر يوم في الشهر الأقصر. التعديل يطبق من الشهر المختار؛ تبقى شروط الأشهر الأقدم محفوظة.</p><button type="button" onclick="emciaSaveObligation()">حفظ الموعد</button>'+(rule?'<button type="button" class="secondary" onclick="window.obligationEditId=\'\';expenses()">إلغاء التعديل</button>':'')+'</div><div class="emcia-date-field"><label>شهر المتابعة</label><input type="month" value="'+month+'" onchange="window.obligationMonth=this.value;expenses()"></div><div style="overflow-x:auto"><table><tr><th>الالتزام</th><th>الموعد</th><th>المستحق</th><th>المؤدى</th><th>المتبقي</th><th>الحالة</th><th></th></tr>'+rows.map(x=>'<tr><td>'+esc(emciaObligationLabel(x.rule))+'</td><td>'+x.dueDate+'</td><td>'+(x.amount?money(x.amount):'غير محدد')+'</td><td>'+money(x.paid)+'</td><td>'+(x.amount||x.status==='paid'?money(x.remaining):'يحدد عند الأداء')+'</td><td>'+({paid:'مؤدى',overdue:'متأخر',today:'مستحق اليوم',soon:'اقترب الموعد',future:'قادم'}[x.status])+(x.rule.end?' — يتوقف بعد '+x.rule.end:'')+'</td><td><button type="button" onclick="window.obligationEditId=\''+x.rule.id+'\';expenses()">تعديل</button>'+(x.status!=='paid'?'<button type="button" onclick="emciaPayObligation(\''+x.rule.id+'\',\''+x.month+'\')">ربط أو تسجيل مصروف</button>':'')+(!x.rule.end?'<button type="button" class="secondary" onclick="emciaStopObligation(\''+x.rule.id+'\')">إيقاف من الشهر المقبل</button>':'')+'</td></tr>').join('')+'</table></div>'+(rows.length?'':'<p>لا توجد مواعيد مسجلة لهذا الشهر.</p>')+'</div>'+emciaObligationAlertsHTML();
 }
 function emciaSaveObligation(){
  if(!emciaCanViewManagement())return;
@@ -3746,7 +3771,7 @@ function emciaPayObligation(id,month){
  if(!emciaCanViewManagement())return;
  const row=emciaObligationRows(emciaLocalDay(),month).find(x=>x.rule.id===id);if(!row||row.status==='paid')return;
  document.getElementById('emcia-alerts-panel')?.remove();
- window.pendingObligation={id,month,label:row.rule.n};show('expenses');$('#xc').value=row.rule.cat;$('#xt').value='fixed';$('#xa').value=row.amount?row.remaining:'';$('#xn').value=row.rule.n+' — '+month;$('#xd').value=emciaLocalDay();$('#xa').focus();
+ window.pendingObligation={id,month,label:emciaObligationLabel(row.rule)};show('expenses');$('#xc').value=row.rule.cat;$('#xt').value='fixed';$('#xa').value=row.amount?row.remaining:'';$('#xn').value=row.rule.n+' — '+month;$('#xd').value=emciaLocalDay();$('#xa').focus();
 }
 function emciaLinkObligationExpense(){
  if(!emciaCanViewManagement())return;
