@@ -5,7 +5,7 @@
 <title>EMCIA Gestion</title>
 <script src="./emcia-translations.js"></script>
 <script src="./emcia-i18n.js"></script>
-<meta name="emcia-release" content="2026.12.31.20">
+<meta name="emcia-release" content="2026.12.31.21">
 <meta name="application-name" content="EMCIA Gestion">
 <meta name="apple-mobile-web-app-title" content="EMCIA Gestion">
 <meta name="theme-color" content="#102a43">
@@ -858,7 +858,7 @@ main .page:not(#workspace):not(#home) textarea:focus-visible{outline:2px solid #
 <summary id="emcia-sync-indicator" data-sync-state="pending" aria-label="حالة الاتصال والمزامنة"><span aria-hidden="true"></span></summary>
 <div id="emcia-cloud-detail" aria-hidden="true"></div>
 </details>
-<button type="button" data-emcia-untranslated id="emcia-release" dir="ltr">2026.12.31.20</button>
+<button type="button" data-emcia-untranslated id="emcia-release" dir="ltr">2026.12.31.21</button>
 <span id="emcia-cloud-status" class="emcia-visually-hidden" role="status" aria-live="polite"></span>
 </div>
 </header>
@@ -3996,16 +3996,6 @@ function rcDirectPrint(){
  const executivePrint=["inactiveStudents","executive","monthly","receiptAudit","discounts","teacherDetailed","expenseStatement","financial","arrears","attendance"].includes($("#rcType")?.value);
  doc.write(`<!doctype html><html lang="${LANG}" dir="${LANG==="ar"?"rtl":"ltr"}"><head><meta charset="utf-8"><title>EMCIA</title><style>body{font-family:Arial,Tahoma,sans-serif;color:#111;padding:20px}h1,h2{text-align:center}table{width:100%;border-collapse:collapse;margin:10px 0 20px}th,td{border:1px solid #777;padding:7px;text-align:start;font-size:12px}th{background:#eee}.meta,.muted{color:#555}@page{margin:16mm 12mm 20mm;${executivePrint?`@bottom-center{content:"${LANG==="ar"?"صفحة":tr("صفحة")} " counter(page);font-size:10px;color:#555} @bottom-left{content:"${LANG==="ar"?"تاريخ الطبع":tr("تاريخ الطبع")}: ${printedAt}";font-size:10px;color:#555}`:""}}${executivePrint?`.rc-executive-header{display:flex!important;align-items:center;justify-content:space-between;direction:rtl;break-inside:avoid}.rc-executive-header h2{text-align:right!important;font-size:16px!important;margin:0!important}.rc-executive-header img{width:66px;height:66px;object-fit:contain}`:""}</style></head><body>${paper.outerHTML}
 
-<style id="attendance-summary-colors">
-#attendance [data-att-stat="registered"]{--att-color:#2255ac}
-#attendance [data-att-stat="present"]{--att-color:#087244}
-#attendance [data-att-stat="absent"]{--att-color:#b42332}
-#attendance [data-att-stat="late"]{--att-color:#a44a06}
-#attendance [data-att-stat="excused"]{--att-color:#7041a4}
-#attendance [data-att-stat="leftEarly"]{--att-color:#006b78}
-#attendance .attendance-stats-grid>.card[data-att-stat]{background:var(--att-color)!important;border-color:var(--att-color)!important;color:#fff!important}
-#attendance .attendance-stats-grid>.card[data-att-stat] :is(.muted,.kpi,.muted *,.kpi *){color:#fff!important;opacity:1!important}
-</style>
 </body></html>`);
  doc.close();
  setTimeout(()=>{
@@ -7524,4 +7514,13 @@ html[data-theme="light"] main #rcPreview .rc-paper .teacher-full-table .amount{b
  setTimeout(()=>check(),15000);
 })();
 </script>
+<style id="attendance-summary-colors">
+#appWorkspace #attendance .attendance-stats-grid>.card[data-att-stat="registered"]{background:#2255ac!important;border-color:#2255ac!important;color:#fff!important}
+#appWorkspace #attendance .attendance-stats-grid>.card[data-att-stat="present"]{background:#087244!important;border-color:#087244!important;color:#fff!important}
+#appWorkspace #attendance .attendance-stats-grid>.card[data-att-stat="absent"]{background:#b42332!important;border-color:#b42332!important;color:#fff!important}
+#appWorkspace #attendance .attendance-stats-grid>.card[data-att-stat="late"]{background:#a44a06!important;border-color:#a44a06!important;color:#fff!important}
+#appWorkspace #attendance .attendance-stats-grid>.card[data-att-stat="excused"]{background:#7041a4!important;border-color:#7041a4!important;color:#fff!important}
+#appWorkspace #attendance .attendance-stats-grid>.card[data-att-stat="leftEarly"]{background:#006b78!important;border-color:#006b78!important;color:#fff!important}
+#appWorkspace #attendance .attendance-stats-grid>.card[data-att-stat] *{color:#fff!important;opacity:1!important}
+</style>
 </body></html>
