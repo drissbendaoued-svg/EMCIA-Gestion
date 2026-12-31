@@ -5,7 +5,7 @@
 <title>EMCIA Gestion</title>
 <script src="./emcia-translations.js"></script>
 <script src="./emcia-i18n.js"></script>
-<meta name="emcia-release" content="2026.12.31.1">
+<meta name="emcia-release" content="2026.12.31.2">
 <meta name="application-name" content="EMCIA Gestion">
 <meta name="apple-mobile-web-app-title" content="EMCIA Gestion">
 <meta name="theme-color" content="#102a43">
@@ -846,7 +846,7 @@ main .page:not(#workspace):not(#home) textarea:focus-visible{outline:2px solid #
 <summary id="emcia-sync-indicator" data-sync-state="pending" aria-label="حالة الاتصال والمزامنة"><span aria-hidden="true"></span></summary>
 <div id="emcia-cloud-detail" aria-hidden="true"></div>
 </details>
-<button type="button" data-emcia-untranslated id="emcia-release" dir="ltr">2026.12.31.1</button>
+<button type="button" data-emcia-untranslated id="emcia-release" dir="ltr">2026.12.31.2</button>
 <span id="emcia-cloud-status" class="emcia-visually-hidden" role="status" aria-live="polite"></span>
 </div>
 </header>
@@ -7094,6 +7094,22 @@ html[data-theme="light"] main #rcPreview .rc-paper .teacher-full-table td:first-
 html[data-theme="light"] main #rcPreview .rc-paper .teacher-full-table th{background:#deebff!important}
 html[data-theme="light"] main #rcPreview .rc-paper .teacher-full-table .teacher-group-heading th{background:#c9eadd!important}
 html[data-theme="light"] main #rcPreview .rc-paper .teacher-full-table .amount{font-weight:800;background:#eff6ff!important}
+}
+
+@media screen and (min-width:900px){
+ #appWorkspace #analysis .analysis-kpi-strip{
+  display:grid!important;grid-template-columns:none!important;grid-template-rows:auto;
+  grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:12px!important;
+  width:100%!important;max-width:none!important;align-items:stretch
+ }
+ #appWorkspace #analysis .analysis-kpi-strip>.card{
+  aspect-ratio:auto!important;min-height:104px!important;padding:14px 8px!important;
+  display:flex!important;flex-direction:column;justify-content:center;align-items:center;gap:8px
+ }
+ #appWorkspace #analysis .analysis-kpi-strip .emcia-metric-head>.emcia-metric-label{
+  font-size:14px!important;white-space:normal!important;overflow-wrap:anywhere
+ }
+ #appWorkspace #analysis .analysis-kpi-strip>.card>.kpi{font-size:clamp(18px,1.65vw,22px)!important}
 }
 </style>
 <div id="releaseNotice" data-emcia-untranslated hidden><div role="status" aria-live="polite"></div><button type="button" hidden></button><button type="button"></button></div>
