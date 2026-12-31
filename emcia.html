@@ -5,7 +5,7 @@
 <title>EMCIA Gestion</title>
 <script src="./emcia-translations.js"></script>
 <script src="./emcia-i18n.js"></script>
-<meta name="emcia-release" content="2026.12.31.25">
+<meta name="emcia-release" content="2026.12.31.26">
 <meta name="application-name" content="EMCIA Gestion">
 <meta name="apple-mobile-web-app-title" content="EMCIA Gestion">
 <meta name="theme-color" content="#102a43">
@@ -858,7 +858,7 @@ main .page:not(#workspace):not(#home) textarea:focus-visible{outline:2px solid #
 <summary id="emcia-sync-indicator" data-sync-state="pending" aria-label="حالة الاتصال والمزامنة"><span aria-hidden="true"></span></summary>
 <div id="emcia-cloud-detail" aria-hidden="true"></div>
 </details>
-<button type="button" data-emcia-untranslated id="emcia-release" dir="ltr">2026.12.31.25</button>
+<button type="button" data-emcia-untranslated id="emcia-release" dir="ltr">2026.12.31.26</button>
 <span id="emcia-cloud-status" class="emcia-visually-hidden" role="status" aria-live="polite"></span>
 </div>
 </header>
@@ -3738,6 +3738,12 @@ function tpBalance(tid,m,gross){
  return {direct:direct/100,carry:carry/100,used:used/100,next:(carry+direct-used)/100,approved:approved/100,paid:paid/100,remain:remain/100,
  label:!paid&&!used?'لم يؤد بعد':remain?'مؤدى جزئياً':'مؤدى بالكامل'};
 }
+function tpPrintedSummary(b,format){
+ if(!b.direct&&!b.carry)return '';
+ const advances=(tpCents(b.direct)+tpCents(b.carry))/100;
+ const net=Math.max(0,tpCents(b.approved)-tpCents(b.used))/100;
+ return '<div style="break-inside:avoid;text-align:center;line-height:1.6;margin:5px 0">مجموع التسبيقات <bdi dir="ltr">'+format(advances)+'</bdi><br><b>الباقي بعد خصم التسبيقات <bdi dir="ltr">'+format(net)+'</bdi></b></div>';
+}
 function tpSummary(b){
  if(!b.direct&&!b.carry)return '';
  return '<div style="break-inside:avoid;margin:10px 0;line-height:1.8"><b>بيان التسبيقات</b><br>'+
@@ -6153,7 +6159,7 @@ function teacherShortReportHTML(tid,m){
  return '<style>.emcia-teacher-short{width:100%;max-width:100%;box-sizing:border-box;font-family:Arial,Tahoma,sans-serif;color:#111;direction:inherit}.emcia-teacher-short .teacher-meta{font-size:11px;margin:7px 0 14px}.emcia-teacher-short .teacher-full-table{width:100%;table-layout:fixed;border-collapse:collapse;margin:0 0 12px}.emcia-teacher-short .teacher-full-table th,.emcia-teacher-short .teacher-full-table td{border:1px solid #d9dee4!important;padding:6px 7px;font-size:11px;line-height:1.4;overflow-wrap:anywhere}.emcia-teacher-short .teacher-full-table th{background:#edf0f3!important;text-align:center}.emcia-teacher-short .teacher-full-table td:first-child{width:50%;text-align:right}.emcia-teacher-short .teacher-full-table .date{width:26%;text-align:center;direction:ltr;white-space:nowrap}.emcia-teacher-short .teacher-full-table .amount{width:24%;text-align:center;background:#f7f8f9!important;font-variant-numeric:tabular-nums;white-space:nowrap}.emcia-teacher-short .teacher-group-heading th{background:#e5e9ed!important;text-align:right!important;padding:7px}.emcia-teacher-short .teacher-group-total th{background:#edf0f3!important}.emcia-teacher-short .teacher-total{font-size:13px;text-align:center;border-top:1px solid #777;padding-top:10px;margin:12px 0 8px}.emcia-teacher-short .teacher-signature{text-align:center;margin:15px 0 0;font-size:12px;break-inside:avoid}.emcia-teacher-short .teacher-signature-space{height:45px}.emcia-teacher-short tr{break-inside:avoid;page-break-inside:avoid}@media print{.emcia-teacher-short .teacher-full-table th,.emcia-teacher-short .teacher-full-table td{font-size:10.5px;padding:5px 6px}.emcia-teacher-short .teacher-full-table{width:100%!important}}</style>'+
  '<div class="emcia-teacher-short"><p class="teacher-meta"><b>الأستاذ:</b> '+esc(objName(d.teacher))+' &nbsp; | &nbsp; <b>شهر الدراسة:</b> '+esc(emciaReportMonthLabel(m))+'</p>'+
  '<table class="teacher-full-table"><colgroup><col style="width:50%"><col style="width:26%"><col style="width:24%"></colgroup><thead><tr><th>اسم<br>المتعلم</th><th>تاريخ الاستحقاق'+(groups.some(g=>g.rows.some(r=>r.mode==="session"))?'<br>أو تسجيل الحصص':'')+'</th><th>مستحق<br>الأستاذ</th></tr></thead>'+(body||'<tbody><tr><td colspan="3">لا توجد تسجيلات لهذا الأستاذ خلال الشهر.</td></tr></tbody>')+'</table>'+
- emciaTeacherLateCashShortHTML(tid,m)+'<div class="teacher-total"><b>إجمالي مستحق الأستاذ: '+num(total)+'</b></div>'+tpSummary(tpBalance(tid,m,total))+'<div class="teacher-signature"><b>توقيع الأستاذ</b><div class="teacher-signature-space"></div></div></div>';
+ emciaTeacherLateCashShortHTML(tid,m)+'<div class="teacher-total"><b>إجمالي مستحق الأستاذ: '+num(total)+'</b></div>'+tpPrintedSummary(tpBalance(tid,m,total),num)+'<div class="teacher-signature"><b>توقيع الأستاذ</b><div class="teacher-signature-space"></div></div></div>';
 }
 function teacherReportHTML(tid,m){
  let d=teacherExportData(tid,m); if(!d.teacher)return "";
@@ -6163,7 +6169,7 @@ function teacherReportHTML(tid,m){
  const reconciliationHTML=discrepancies.length?'<h3>مطابقة مستحقات الأستاذ — فروق تحتاج مراجعة</h3><p>المبالغ أدناه للمراجعة فقط؛ لا تُعدّل الأداءات أو التسويات المحفوظة.</p><table><tr><th>المتعلم</th><th>الفوج</th><th>المسجل من المقبوضات</th><th>الصافي المقرر</th><th>الفرق</th></tr>'+discrepancies.map(r=>'<tr><td>'+esc(r.name)+'</td><td>'+esc(r.group)+'</td><td>'+teacherDetailNum(r.actual)+'</td><td>'+teacherDetailNum(r.expected)+'</td><td>'+teacherDetailNum(r.difference)+'</td></tr>').join('')+'</table>':'';
  let studyTotal=d.groups.reduce((s,x)=>s+x.teacherDue,0),lateTotal=emciaTeacherLateCashTotal(tid,m),total=studyTotal+lateTotal,disc=d.groups.reduce((s,x)=>s+x.teacherDiscount,0),rec=teacherSettlement(tid,m),approved=rec?(+rec.confirmedDue||0):total,st=tpBalance(tid,m,total);
  let settlement=`<div style="margin-top:28px;border-top:2px solid #222;padding-top:14px"><h3>بيان التسوية والاستلام</h3><table><tr><th>المستحق<br>المعتمد</th><th>المبلغ المستلم<br>فعلياً</th><th>المتبقي</th><th>حالة<br>الأداء</th><th>تاريخ<br>الاستلام</th></tr><tr><td>${teacherDetailNum(approved)}</td><td>${teacherDetailNum(st.paid)}</td><td>${teacherDetailNum(st.remain)}</td><td>${st.label}</td><td>${rec?esc(rec.date):"—"}</td></tr></table>${rec?.note?`<p><b>ملاحظة التسوية:</b> ${esc(rec.note)}</p>`:""}<p style="margin-top:24px"><b>إقرار بالاستلام:</b> أقر أنا الأستاذ(ة) المذكور(ة) أعلاه أنني استلمت من مؤسسة EMCIA مبلغ <b>${teacherDetailNum(st.paid)}</b> المبين في هذا الكشف عن الشهر المذكور أعلاه.</p><table style="margin-top:22px"><tr><th style="width:50%">الأستاذ(ة)</th><th style="width:50%">المؤسسة</th></tr><tr><td style="height:90px;vertical-align:top">الاسم: ${esc(objName(d.teacher))}<br><br>التوقيع:</td><td style="height:90px;vertical-align:top">توقيع وخاتم المؤسسة:</td></tr></table></div>`;
- return `<div class="emcia-teacher-detailed"><style>.emcia-teacher-detailed table{width:100%;border-collapse:collapse}.emcia-teacher-detailed th,.emcia-teacher-detailed td{border:1px solid #d9dee4!important;padding:4px 3px!important;font-size:10px}.emcia-teacher-detailed th{background:#edf0f3!important;text-align:center;line-height:1.25}.emcia-teacher-detailed td:nth-child(n+2){background:#f7f8f9}@media print{.emcia-teacher-detailed th,.emcia-teacher-detailed td{font-size:9.5px!important;padding:3px 2px!important}}</style><p><b>الأستاذ:</b> ${esc(objName(d.teacher))} &nbsp; | &nbsp; <b>الشهر:</b> ${m}</p>${body}${reconciliationHTML}${emciaTeacherDiscountReport(tid,m)}${disc>0?`<p><b>إجمالي التخفيضات التي يتحملها الأستاذ:</b> ${teacherDetailNum(disc)}</p>`:""}<p>المقبوضات حسب تاريخ التحصيل، والمخصص للدراسة حسب شهر الاستحقاق الأصلي. تُحتسب حصة الأستاذ عن شهر الدراسة من الأداءات المخصصة له، ولو قُبضت في شهر سابق، دون احتسابها مرتين. </p><p><b>مستحقات الدراسة:</b> ${teacherDetailNum(studyTotal)} | <b>حصة متأخرات مقبوضة:</b> ${teacherDetailNum(lateTotal)}</p>${emciaTeacherLateCashHTML(tid,m)}<h2 style="border-top:2px solid #243b53;padding-top:12px;margin-top:20px">إجمالي مستحق الأستاذ: ${teacherDetailNum(total)}</h2>${tpSummary(st)}${settlement}</div>`;
+ return `<div class="emcia-teacher-detailed"><style>.emcia-teacher-detailed table{width:100%;border-collapse:collapse}.emcia-teacher-detailed th,.emcia-teacher-detailed td{border:1px solid #d9dee4!important;padding:4px 3px!important;font-size:10px}.emcia-teacher-detailed th{background:#edf0f3!important;text-align:center;line-height:1.25}.emcia-teacher-detailed td:nth-child(n+2){background:#f7f8f9}@media print{.emcia-teacher-detailed th,.emcia-teacher-detailed td{font-size:9.5px!important;padding:3px 2px!important}}</style><p><b>الأستاذ:</b> ${esc(objName(d.teacher))} &nbsp; | &nbsp; <b>الشهر:</b> ${m}</p>${body}${reconciliationHTML}${emciaTeacherDiscountReport(tid,m)}${disc>0?`<p><b>إجمالي التخفيضات التي يتحملها الأستاذ:</b> ${teacherDetailNum(disc)}</p>`:""}<p>المقبوضات حسب تاريخ التحصيل، والمخصص للدراسة حسب شهر الاستحقاق الأصلي. تُحتسب حصة الأستاذ عن شهر الدراسة من الأداءات المخصصة له، ولو قُبضت في شهر سابق، دون احتسابها مرتين. </p><p><b>مستحقات الدراسة:</b> ${teacherDetailNum(studyTotal)} | <b>حصة متأخرات مقبوضة:</b> ${teacherDetailNum(lateTotal)}</p>${emciaTeacherLateCashHTML(tid,m)}<h2 style="border-top:2px solid #243b53;padding-top:12px;margin-top:20px">إجمالي مستحق الأستاذ: ${teacherDetailNum(total)}</h2>${tpPrintedSummary(st,teacherDetailNum)}${settlement}</div>`;
 }
 function adminReportHTML(m){
  let rows=adminExportData(m), paid=rows.reduce((s,r)=>s+r.paid,0), td=rows.reduce((s,r)=>s+r.teacherDue,0), em=rows.reduce((s,r)=>s+r.emcia,0);
