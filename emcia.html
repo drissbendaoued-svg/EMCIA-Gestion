@@ -5,7 +5,7 @@
 <title>EMCIA Gestion</title>
 <script src="./emcia-translations.js"></script>
 <script src="./emcia-i18n.js"></script>
-<meta name="emcia-release" content="2026.12.31.18">
+<meta name="emcia-release" content="2026.12.31.19">
 <meta name="application-name" content="EMCIA Gestion">
 <meta name="apple-mobile-web-app-title" content="EMCIA Gestion">
 <meta name="theme-color" content="#102a43">
@@ -858,7 +858,7 @@ main .page:not(#workspace):not(#home) textarea:focus-visible{outline:2px solid #
 <summary id="emcia-sync-indicator" data-sync-state="pending" aria-label="حالة الاتصال والمزامنة"><span aria-hidden="true"></span></summary>
 <div id="emcia-cloud-detail" aria-hidden="true"></div>
 </details>
-<button type="button" data-emcia-untranslated id="emcia-release" dir="ltr">2026.12.31.18</button>
+<button type="button" data-emcia-untranslated id="emcia-release" dir="ltr">2026.12.31.19</button>
 <span id="emcia-cloud-status" class="emcia-visually-hidden" role="status" aria-live="polite"></span>
 </div>
 </header>
@@ -3954,6 +3954,16 @@ function rcDirectPrint(){
  const executivePrint=["inactiveStudents","executive","monthly","receiptAudit","discounts","teacherDetailed","expenseStatement","financial","arrears","attendance"].includes($("#rcType")?.value);
  doc.write(`<!doctype html><html lang="${LANG}" dir="${LANG==="ar"?"rtl":"ltr"}"><head><meta charset="utf-8"><title>EMCIA</title><style>body{font-family:Arial,Tahoma,sans-serif;color:#111;padding:20px}h1,h2{text-align:center}table{width:100%;border-collapse:collapse;margin:10px 0 20px}th,td{border:1px solid #777;padding:7px;text-align:start;font-size:12px}th{background:#eee}.meta,.muted{color:#555}@page{margin:16mm 12mm 20mm;${executivePrint?`@bottom-center{content:"${LANG==="ar"?"صفحة":tr("صفحة")} " counter(page);font-size:10px;color:#555} @bottom-left{content:"${LANG==="ar"?"تاريخ الطبع":tr("تاريخ الطبع")}: ${printedAt}";font-size:10px;color:#555}`:""}}${executivePrint?`.rc-executive-header{display:flex!important;align-items:center;justify-content:space-between;direction:rtl;break-inside:avoid}.rc-executive-header h2{text-align:right!important;font-size:16px!important;margin:0!important}.rc-executive-header img{width:66px;height:66px;object-fit:contain}`:""}</style></head><body>${paper.outerHTML}
 
+<style id="attendance-summary-colors">
+#attendance [data-att-stat="registered"]{--att-color:#2255ac}
+#attendance [data-att-stat="present"]{--att-color:#087244}
+#attendance [data-att-stat="absent"]{--att-color:#b42332}
+#attendance [data-att-stat="late"]{--att-color:#a44a06}
+#attendance [data-att-stat="excused"]{--att-color:#7041a4}
+#attendance [data-att-stat="leftEarly"]{--att-color:#006b78}
+#attendance .attendance-stats-grid>.card[data-att-stat]{background:var(--att-color)!important;border-color:var(--att-color)!important;color:#fff!important}
+#attendance .attendance-stats-grid>.card[data-att-stat] :is(.muted,.kpi,.muted *,.kpi *){color:#fff!important;opacity:1!important}
+</style>
 </body></html>`);
  doc.close();
  setTimeout(()=>{
@@ -5520,7 +5530,7 @@ function attendance(){
  let jsDay=["الأحد","الاثنين","الثلاثاء","الأربعاء","الخميس","الجمعة","السبت"][new Date(date+"T12:00:00").getDay()],todaySessions=db.sch.filter(s=>s.active!==false&&emciaOccurs(s,date)).sort((a,b)=>a.start.localeCompare(b.start));
  const sessionTeachers=emciaAgendaRoster().teachers,cardTags=emciaAgendaTags(),cardClock=emciaAgendaClock(),cardToday=emciaLocalDay();
  $("#attendance").innerHTML=`<div class="card"><h3>حصص هذا اليوم</h3>${todaySessions.length?`<div class="emcia-attendance-session-buttons">${todaySessions.map(s=>{let g=by(db.g,s.gid),r=by(db.rooms,s.rid);const {color,badge,key}=emciaSessionCardState(s,date,cardToday,cardClock,cardTags,sessionTeachers.get(g?.tid)||{c:"#475569"});return`<button type="button" data-state="${key}" style="--teacher:${color}" onclick="emciaOpenAttendanceSession(${esc(JSON.stringify(date))},${esc(JSON.stringify('m:'+s.id))},${esc(JSON.stringify(s.gid))})"><span class="emcia-att-session-time">${s.start}–${s.end}</span><span class="emcia-att-session-group" dir="auto">${esc(g?g.n:"—")}</span><span class="emcia-att-session-room">${esc(r?r.n:"—")}</span><span class="emcia-session-status">${esc(badge)}</span></button>`}).join("")}</div>`:"<p class='muted'>لا توجد حصص مبرمجة في استعمال الزمن لهذا اليوم.</p>"}</div><div class="card"><h3>الحضور والغياب</h3><div class="row emcia-attendance-filters"><div><label>تاريخ الحصة</label><input type="date" value="${date}" onchange="window.attDate=this.value;attendance()"></div><div><label>الفوج</label><select onchange="window.attGid=this.value;attendance()"><option value="">— اختر مادة —</option>${groups.map(g=>`<option value="${g.id}" ${g.id===gid?"selected":""}>${esc(g.subject||"مادة")} — ${esc(g.level||"")} — ${esc(groupCompactName(g))}</option>`).join("")}</select></div></div></div>
- <div class="card attendance-block"><h3>${("ملخص الحضور")}</h3><div class="grid attendance-stats-grid"><div class="card"><div class="muted">عدد المسجلين</div><div class="kpi">${students.length}</div></div><div class="card"><div class="muted">الحاضرون</div><div class="kpi">${c.present}</div></div><div class="card"><div class="muted">الغائبون</div><div class="kpi">${c.absent}</div></div><div class="card"><div class="muted">المتأخرون</div><div class="kpi">${c.late}</div></div><div class="card"><div class="muted">غياب بعذر</div><div class="kpi">${c.excused}</div></div><div class="card"><div class="muted">غادر قبل النهاية</div><div class="kpi">${c.leftEarly??0}</div></div></div>
+ <div class="card attendance-block"><h3>${("ملخص الحضور")}</h3><div class="grid attendance-stats-grid"><div class="card" data-att-stat="registered"><div class="muted">عدد المسجلين</div><div class="kpi">${students.length}</div></div><div class="card" data-att-stat="present"><div class="muted">الحاضرون</div><div class="kpi">${c.present}</div></div><div class="card" data-att-stat="absent"><div class="muted">الغائبون</div><div class="kpi">${c.absent}</div></div><div class="card" data-att-stat="late"><div class="muted">المتأخرون</div><div class="kpi">${c.late}</div></div><div class="card" data-att-stat="excused"><div class="muted">غياب بعذر</div><div class="kpi">${c.excused}</div></div><div class="card" data-att-stat="leftEarly"><div class="muted">غادر قبل النهاية</div><div class="kpi">${c.leftEarly??0}</div></div></div>
  </div><div class="card attendance-block emcia-legacy-attendance"><h3>${("السجل اليومي القديم")}</h3><div class="card"><div class="row"><button onclick="markAllAttendance('present')">تحديد الجميع حاضرين</button><button onclick="clearAttendanceDay()">مسح تسجيلات الحصة</button></div></div>
  <div class="card"><h3>لائحة المتعلمين</h3>${students.length?`<table><tr><th>المتعلم</th><th>الحالة</th><th>ملاحظة</th></tr>${students.map(s=>{let a=records.find(x=>x.sid===s.id),st=a?a.status:"";return`<tr><td>${esc(objName(s))}</td><td><select onchange="saveAttendance('${date}','${gid}','${s.id}',this.value)"><option value="">— اختر —</option><option value="present" ${st==="present"?"selected":""}>حاضر</option><option value="absent" ${st==="absent"?"selected":""}>غائب</option><option value="late" ${st==="late"?"selected":""}>متأخر</option><option value="excused" ${st==="excused"?"selected":""}>غياب بعذر</option><option value="leftEarly" ${st==="leftEarly"?"selected":""}>غادر قبل نهاية الحصة</option></select></td><td><input value="${esc(a&&a.note||"")}" placeholder="ملاحظة اختيارية" onchange="saveAttendanceNote('${date}','${gid}','${s.id}',this.value)"></td></tr>`}).join("")}</table>`:"<p>لا يوجد متعلمون نشطون في هذا الفوج.</p>"}</div>
  </div>
