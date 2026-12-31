@@ -5,7 +5,7 @@
 <title>EMCIA Gestion</title>
 <script src="./emcia-translations.js"></script>
 <script src="./emcia-i18n.js"></script>
-<meta name="emcia-release" content="2026.12.31.24">
+<meta name="emcia-release" content="2026.12.31.25">
 <meta name="application-name" content="EMCIA Gestion">
 <meta name="apple-mobile-web-app-title" content="EMCIA Gestion">
 <meta name="theme-color" content="#102a43">
@@ -858,7 +858,7 @@ main .page:not(#workspace):not(#home) textarea:focus-visible{outline:2px solid #
 <summary id="emcia-sync-indicator" data-sync-state="pending" aria-label="حالة الاتصال والمزامنة"><span aria-hidden="true"></span></summary>
 <div id="emcia-cloud-detail" aria-hidden="true"></div>
 </details>
-<button type="button" data-emcia-untranslated id="emcia-release" dir="ltr">2026.12.31.24</button>
+<button type="button" data-emcia-untranslated id="emcia-release" dir="ltr">2026.12.31.25</button>
 <span id="emcia-cloud-status" class="emcia-visually-hidden" role="status" aria-live="polite"></span>
 </div>
 </header>
@@ -3746,17 +3746,26 @@ function tpSummary(b){
 function tpCashOut(day){
  return db.tp.reduce((v,x)=>v+(x.date===day&&x.method==='cash'&&!x.cancelledAt?tpCents(x.amount):0),0)/100;
 }
+function tpCanAdvance(){return emciaCanViewManagement()||['secretary_morning','secretary_evening'].includes(window.EMCIA_CURRENT_ROLE)}
+async function tpStaffWrite(action,row){
+ try{
+  const stored=await window.EMCIA_CLOUD_SYNC.writeAdvance(action,row);
+  const index=db.tp.findIndex(x=>x.id===stored.id&&x.kind==='advance');
+  if(index<0)db.tp.push(stored);else db.tp[index]=stored;
+  return true;
+ }catch(err){alert('تعذر حفظ التسبيق. '+err.message);return false}
+}
 function tpAdvancePanel(tid,b){
- if(!emciaCanViewManagement())return '';
+ if(!tpCanAdvance())return '';
  const rows=tpAdvances(tid).slice().sort((a,b)=>b.date.localeCompare(a.date));
- return '<div class="card"><h3>تسبيقات الأستاذ</h3>'+tpSummary(b)+'<button type="button" onclick="tpAdvanceForm()">＋ منح تسبيق</button>'+
+ return '<div class="card"><h3>تسبيقات الأستاذ</h3>'+(b?tpSummary(b):"")+'<button type="button" onclick="tpAdvanceForm()">＋ منح تسبيق</button>'+
  (rows.length?'<div class="tablewrap" style="overflow:auto"><table><tr><th>تاريخ الصرف</th><th>شهر الخصم</th><th>المبلغ</th><th>طريقة الأداء</th><th>ملاحظة</th><th>الإجراءات</th></tr>'+rows.map(x=>{
  const id=esc(JSON.stringify(x.id));
  return '<tr><td>'+esc(x.date)+'</td><td>'+esc(x.month)+'</td><td>'+money(x.cancelledAt?x.originalAmount:x.amount)+'</td><td>'+tpMethodName(x.method)+'</td><td>'+esc(x.note||'')+'</td><td class="actions">'+(x.cancelledAt?'ملغى':'<button onclick="tpAdvancePrint('+id+')">وصل</button><button onclick="tpAdvanceForm('+id+')">تعديل</button><button class="danger" onclick="tpVoidAdvance('+id+')">إلغاء</button>')+'<button onclick="tpHistory('+id+')">السجل</button></td></tr>';
  }).join('')+'</table></div>':'')+'</div>';
 }
 function tpMethodName(m){return ({cash:'نقداً',bank:'تحويل بنكي',cheque:'شيك',other:'أخرى'})[m]||'—'}
-function tpFind(id){return emciaCanViewManagement()&&tpAdvances(window.tpTid).find(x=>x.id===id)}
+function tpFind(id){return tpCanAdvance()&&tpAdvances(window.tpTid).find(x=>x.id===id)}
 function tpEvent(x,action,reason=''){
  return {action,reason,at:new Date().toISOString(),role:emciaRole(),amount:x.amount,date:x.date,month:x.month,method:x.method,note:x.note};
 }
@@ -3764,10 +3773,14 @@ function tpHistory(id){
  const x=tpFind(id);if(!x)return;
  alert(x.history.map(h=>[h.action,h.at,h.role,money(h.amount),h.date,h.month,tpMethodName(h.method),h.note,h.reason].filter(Boolean).join(' · ')).join('\n'));
 }
-function tpVoidAdvance(id){
+async function tpVoidAdvance(id){
  const x=tpFind(id);if(!x||x.cancelledAt)return;
  const reason=prompt('إلغاء تسجيل تسبيق '+money(x.amount)+' وتصحيح الصندوق وإعادة حساب الخصم؟ أدخل سبب الإلغاء');
  if(!reason?.trim()||tpFind(id)!==x||x.cancelledAt)return;
+ if(emciaIsSecretary()){
+  if(await tpStaffWrite('cancel',{id,tid:x.tid,reason:reason.trim()}))teacherpay();
+  return;
+ }
  x.history.push(tpEvent(x,'إلغاء',reason.trim()));x.originalAmount=x.amount;x.amount=0;x.cancelledAt=x.updatedAt=new Date().toISOString();
  save();teacherpay();
 }
@@ -3777,22 +3790,26 @@ function tpAdvancePrint(id){
 }
 function tpAdvanceForm(id){
  const tid=window.tpTid,x=id?tpFind(id):null;
- if(!emciaCanViewManagement()||!tid||id&&(!x||x.cancelledAt))return;
+ if(!tpCanAdvance()||!tid||id&&(!x||x.cancelledAt))return;
  const snapshot=JSON.stringify(x),dialog=document.createElement('dialog');
  dialog.dir='rtl';dialog.style.cssText='width:min(480px,94vw);border:0;border-radius:14px;background:var(--card,white);color:var(--txt,#16263a)';
  dialog.innerHTML='<form><h3>'+(x?'تعديل تسبيق':'منح تسبيق')+' — '+esc(objName(by(db.t,tid)))+'</h3><label>المبلغ بالدرهم<input name="amount" type="number" min="0.01" step="0.01" required></label><label>تاريخ الصرف<input name="date" type="date" required></label><label>شهر الخصم<input name="month" type="month" required></label><label>طريقة الأداء<select name="method">'+['cash','bank','cheque','other'].map(k=>'<option value="'+k+'">'+tpMethodName(k)+'</option>').join('')+'</select></label><label>ملاحظة<input name="note"></label><p>يُخصم التسبيق تلقائياً ويُرحّل الفائض. لا تسجّله مرة أخرى في المصاريف.</p><div class="row"><button>حفظ التسبيق</button><button type="button">رجوع</button></div></form>';
  const form=dialog.querySelector('form'),f=form.elements;
  f.amount.value=x?.amount||'';f.date.max=emciaLocalDay();f.date.value=x?.date||f.date.max;f.month.value=x?.month||window.tpMonth||nowMonth();f.method.value=x?.method||'cash';f.note.value=x?.note||'';
  dialog.onclose=()=>dialog.remove();form.querySelector('[type=button]').onclick=()=>dialog.close();
- form.onsubmit=ev=>{
+ form.onsubmit=async ev=>{
   ev.preventDefault();
-  if(!emciaCanViewManagement()||tid!==window.tpTid||id&&(tpFind(id)!==x||JSON.stringify(x)!==snapshot))return alert('تغير السجل، أعد فتحه');
+  if(!tpCanAdvance()||tid!==window.tpTid||id&&(tpFind(id)!==x||JSON.stringify(x)!==snapshot))return alert('تغير السجل، أعد فتحه');
   const amount=Number(f.amount.value),date=f.date.value,month=f.month.value,method=f.method.value,note=f.note.value.trim();
   if(!Number.isFinite(amount)||amount<=0||!emciaValidDate(date)||date>emciaLocalDay()||!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)||month<date.slice(0,7))return alert('تحقق من المبلغ والتاريخ. شهر الخصم يبدأ من شهر الصرف أو بعده.');
   const duplicate=tpAdvances(tid).some(o=>o.id!==id&&!o.cancelledAt&&o.date===date&&+o.amount===amount);
   if(!confirm((duplicate?'يوجد تسبيق بنفس المبلغ والتاريخ.\n':'')+'تأكيد تسجيل '+money(amount)+' لفائدة '+objName(by(db.t,tid))+' والخصم ابتداء من '+month+'؟'))return;
   const row={id:id||uid(),kind:'advance',tid,amount,date,month,method,note,updatedAt:new Date().toISOString(),history:x?.history||[]};
   row.history.push(tpEvent(row,x?'تعديل':'منح'));
+  if(emciaIsSecretary()){
+   if(await tpStaffWrite(x?'update':'insert',row)){window.tpMonth=month;dialog.close();teacherpay()}
+   return;
+  }
   if(x)Object.assign(x,row);else db.tp.push(row);
   window.tpMonth=month;save();dialog.close();teacherpay();
  };
@@ -3806,6 +3823,12 @@ function teacherSettlementStatus(calc,rec){
 }
 function teacherpay(){
  let teachers=db.t.filter(x=>x.active!==false||tpAdvances(x.id).length).sort((a,b)=>objName(a).localeCompare(objName(b),"ar"));
+ if(emciaIsSecretary()){
+  const id=window.tpTid||'';
+  $("#teacherpay").innerHTML='<div class="card"><h3>تسبيقات الأساتذة</h3><label>الأستاذ<select id="tpStaffChoice"><option value="">— اختر الأستاذ —</option>'+teachers.map(t=>'<option value="'+esc(t.id)+'" '+(id===t.id?'selected':'')+'>'+esc(objName(t))+'</option>').join('')+'</select></label></div>'+(id?tpAdvancePanel(id,null):'');
+  $("#tpStaffChoice").onchange=function(){window.tpTid=this.value;teacherpay()};
+  applyLang();return;
+ }
  let tid=window.tpTid||"",m=window.tpMonth||nowMonth(),calc=tid?teacherCalculatedDue(tid,m):0,rec=tid?teacherSettlement(tid,m):null,st=tid?tpBalance(tid,m,calc):null;
  $("#teacherpay").innerHTML=`<div class="card"><h3>تسوية مستحقات الأساتذة</h3><p class="muted">المستحق المحسوب يشمل حصص أداءات شهر الدراسة وحصص المتأخرات المقبوضة خلال الشهر. راجع التسويات السابقة لتفادي الصرف المكرر. لا يعتبر مؤدى للأستاذ إلا بعد تسجيل الاستلام فعلياً.</p><div class="row"><div><label>الأستاذ</label><select onchange="window.tpTid=this.value;teacherpay()"><option value="">— اختر الأستاذ —</option>${teachers.map(x=>`<option value="${x.id}" ${x.id===tid?"selected":""}>${esc(objName(x))}</option>`).join("")}</select></div><div><label>الشهر المستحق عنه</label><input type="month" value="${m}" onchange="window.tpMonth=this.value;teacherpay()"></div></div></div>
  ${!tid?`<div class="card"><p class="muted">اختر الأستاذ لعرض مستحقه الشهري وتسويته.</p></div>`:`<div class="grid"><div class="card"><div class="muted">المستحق المحسوب</div><div class="kpi">${money(calc)}</div></div><div class="card"><div class="muted">المؤدى عند التسوية</div><div class="kpi">${money(st.paid)}</div></div><div class="card"><div class="muted">الصافي المتبقي</div><div class="kpi">${money(st.remain)}</div></div></div><div class="metric-status-bar" role="status"><span>${("الحالة")}</span><strong>${(st.label)}</strong></div>
@@ -6490,7 +6513,7 @@ function joinState(op,fin){
  const state={...op};
  if(canFinance())state.reserveGoals=fin?.reserveGoals&&typeof fin.reserveGoals==="object"?{low:Number(fin.reserveGoals.low)||0,dev:Number(fin.reserveGoals.dev)||0}:{low:0,dev:0};
  for(const k of operationalKeys)if(!Array.isArray(state[k]))state[k]=[];
- for(const k of financialKeys)state[k]=(canFinance()||k==='x'||k==='oi')&&Array.isArray(fin?.[k])?fin[k]:[];
+ for(const k of financialKeys)state[k]=(canFinance()||k==='x'||k==='oi'||k==='tp')&&Array.isArray(fin?.[k])?fin[k]:[];
  if(canFinance())for(const k of ['g','e','p','sc']){
   for(const item of fin?.[k]||[]){
    const recordId=item._id??legacyFinancialIds[k]?.[item._index];
@@ -6537,7 +6560,7 @@ async function cloudFetch(){
  const snapshot=await loadCloudSnapshot(),op=snapshot.operational;
  if(!canFinance()){
   const cash=await request(api+'/rest/v1/rpc/emcia_cash_snapshot_v1',{method:'POST',headers:headers(),body:JSON.stringify({p_id:cloudId})});
-  snapshot.financial={revision:cash.financial_revision,payload:{x:cash.x,oi:cash.oi}};
+  snapshot.financial={revision:cash.financial_revision,payload:{x:cash.x,oi:cash.oi,tp:cash.teacher_advances||[]}};
   op.payload={...op.payload,monthlyAdjustmentDues:cash.monthly_adjustment_dues};
  }
  const fin=snapshot.financial;
@@ -6584,6 +6607,19 @@ window.EMCIA_CANCEL_DUPLICATE=async function(collection,paymentId,reason){
  return result;
 };
 window.EMCIA_CLOUD_SYNC={
+ async writeAdvance(action,row){
+  if(!token||blocked||saving||dirty||cashPending)throw Error('انتظر اكتمال المزامنة ثم أعد المحاولة.');
+  saving=true;
+  try{
+   const out=await request(api+'/rest/v1/rpc/emcia_teacher_advance_v1',{method:'POST',headers:headers(),body:JSON.stringify({p_revision:finRevision,p_action:action,p_record:row})});
+   finRevision=Number(out.financial_revision);
+   const current=JSON.parse(localStorage.getItem(localKey)||'{}');
+   current.tp=[...(current.tp||[]).filter(x=>x.id!==out.record.id),out.record];
+   localStorage.setItem(localKey,JSON.stringify(current));
+   cloudStatus('☁️ تم حفظ التسبيق على الخادم');
+   return out.record;
+  }finally{saving=false;if(dirty&&!blocked)flushCloud()}
+ },
  async confirmDistinctPayments(key){
   if(!canFinance()||!token||blocked||saving||dirty||cashPending)throw Error('انتظر اكتمال المزامنة قبل التأكيد.');
   saving=true;
