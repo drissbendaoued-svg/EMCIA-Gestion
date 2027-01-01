@@ -5,7 +5,7 @@
 <title>EMCIA Gestion</title>
 <script src="./emcia-translations.js"></script>
 <script src="./emcia-i18n.js"></script>
-<meta name="emcia-release" content="2027.01.01.06">
+<meta name="emcia-release" content="2027.01.01.07">
 <meta name="application-name" content="EMCIA Gestion">
 <meta name="apple-mobile-web-app-title" content="EMCIA Gestion">
 <meta name="theme-color" content="#102a43">
@@ -858,7 +858,7 @@ main .page:not(#workspace):not(#home) textarea:focus-visible{outline:2px solid #
 <summary id="emcia-sync-indicator" data-sync-state="pending" aria-label="حالة الاتصال والمزامنة"><span aria-hidden="true"></span></summary>
 <div id="emcia-cloud-detail" aria-hidden="true"></div>
 </details>
-<button type="button" data-emcia-untranslated id="emcia-release" dir="ltr">2027.01.01.06</button>
+<button type="button" data-emcia-untranslated id="emcia-release" dir="ltr">2027.01.01.07</button>
 <span id="emcia-cloud-status" class="emcia-visually-hidden" role="status" aria-live="polite"></span>
 </div>
 </header>
@@ -906,7 +906,7 @@ let db={
  receiptReviews:raw.receiptReviews&&typeof raw.receiptReviews==="object"&&!Array.isArray(raw.receiptReviews)?raw.receiptReviews:{},reviewEvents:Array.isArray(raw.reviewEvents)?raw.reviewEvents:[],
  subj:Array.isArray(raw.subj)?raw.subj:[], t:Array.isArray(raw.t)?raw.t:[], s:Array.isArray(raw.s)?raw.s:[], g:Array.isArray(raw.g)?raw.g:[],
  e:Array.isArray(raw.e)?raw.e:[], p:Array.isArray(raw.p)?raw.p:[], sp:Array.isArray(raw.sp)?raw.sp:[], sc:Array.isArray(raw.sc)?raw.sc:[], at2:Array.isArray(raw.at2)?raw.at2:[], tp:Array.isArray(raw.tp)?raw.tp:[], adj:Array.isArray(raw.adj)?raw.adj:[], cash:Array.isArray(raw.cash)?raw.cash:[], shifts:Array.isArray(raw.shifts)?raw.shifts:[], tatt:Array.isArray(raw.tatt)?raw.tatt:[], wait:Array.isArray(raw.wait)?raw.wait:[], wls:Array.isArray(raw.wls)?raw.wls:[],
- obligations:Array.isArray(raw.obligations)?raw.obligations:[], x:Array.isArray(raw.x)?raw.x:[], oi:Array.isArray(raw.oi)?raw.oi:[], sv:Array.isArray(raw.sv)?raw.sv:[], att:Array.isArray(raw.att)?raw.att:[], sch:Array.isArray(raw.sch)?raw.sch:[], rooms:Array.isArray(raw.rooms)?raw.rooms:[], reserveGoals:raw.reserveGoals&&typeof raw.reserveGoals==="object"&&!Array.isArray(raw.reserveGoals)?{low:Number(raw.reserveGoals.low)||0,dev:Number(raw.reserveGoals.dev)||0}:{low:0,dev:0}
+ teacherPaper:Array.isArray(raw.teacherPaper)?raw.teacherPaper:[], obligations:Array.isArray(raw.obligations)?raw.obligations:[], x:Array.isArray(raw.x)?raw.x:[], oi:Array.isArray(raw.oi)?raw.oi:[], sv:Array.isArray(raw.sv)?raw.sv:[], att:Array.isArray(raw.att)?raw.att:[], sch:Array.isArray(raw.sch)?raw.sch:[], rooms:Array.isArray(raw.rooms)?raw.rooms:[], reserveGoals:raw.reserveGoals&&typeof raw.reserveGoals==="object"&&!Array.isArray(raw.reserveGoals)?{low:Number(raw.reserveGoals.low)||0,dev:Number(raw.reserveGoals.dev)||0}:{low:0,dev:0}
 };
 if(!db.rooms.length)db.rooms=[
  {id:"room30",n:"القاعة 1",cap:8,active:true},
@@ -6267,6 +6267,113 @@ function emciaAnalysisDue(enrollment,month){
  if(enrollment.billingMode!=='session')return dueForEnrollmentMonth(enrollment,month);
  return emciaSessionLedger().lessons.filter(x=>x.e.id===enrollment.id&&x.date.slice(0,7)===month).reduce((sum,x)=>sum+x.cost,0)/100;
 }
+function matchExcel(rows){
+ const main='http://schemas.openxmlformats.org/spreadsheetml/2006/main',rel='http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+ const link=(type,target)=>'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="'+rel+'/'+type+'" Target="'+target+'"/></Relationships>';
+ const files={
+ '[Content_Types].xml':'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>',
+ '_rels/.rels':link('officeDocument','xl/workbook.xml'),
+ 'xl/workbook.xml':'<workbook xmlns="'+main+'" xmlns:r="'+rel+'"><sheets><sheet name="المطابقة" sheetId="1" r:id="rId1"/></sheets></workbook>',
+ 'xl/_rels/workbook.xml.rels':link('worksheet','worksheets/sheet1.xml'),
+ 'xl/worksheets/sheet1.xml':'<worksheet xmlns="'+main+'"><sheetViews><sheetView workbookViewId="0" rightToLeft="1"><pane ySplit="2" topLeftCell="A3" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="1" width="34" customWidth="1"/><col min="2" max="10" width="21" customWidth="1"/></cols><sheetData>'+rows.map((r,i)=>'<row r="'+(i+1)+'">'+r.map(v=>v==null?'<c/>':typeof v==='number'?'<c><v>'+v+'</v></c>':'<c t="inlineStr"><is><t>'+esc(v)+'</t></is></c>').join('')+'</row>').join('')+'</sheetData></worksheet>'
+ };
+ const encode=s=>new TextEncoder().encode(s),u16=n=>[n&255,n>>>8&255],u32=n=>[...u16(n),...u16(n>>>16)],central=[],chunks=[];
+ let offset=0;
+ for(const [path,xml] of Object.entries(files)){
+  const bytes=encode(xml),name=encode(path),size=bytes.length;
+  let crc=-1;
+  for(const byte of bytes){crc^=byte;for(let i=0;i<8;i++)crc=(crc>>>1)^((crc&1)?0xedb88320:0)}
+  const header=[20,0,0,0,0,0,0,0,33,0,...u32(~crc),...u32(size),...u32(size),...u16(name.length),0,0];
+  const local=new Uint8Array([80,75,3,4,...header,...name]);
+  central.push(80,75,1,2,20,0,...header,...Array(10).fill(0),...u32(offset),...name);
+  chunks.push(local,bytes);offset+=local.length+size;
+ }
+ const n=Object.keys(files).length;
+ return new Blob([...chunks,new Uint8Array(central),new Uint8Array([80,75,5,6,0,0,0,0,...u16(n),...u16(n),...u32(central.length),...u32(offset),0,0])],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+}
+function teacherMatchRows(m,accounts){
+ const paper=db.teacherPaper||[];
+ return db.t.map(t=>{
+  const ar=accounts.filter(a=>by(db.g,a.gid)?.tid===t.id),v=emciaAccountTotals(ar);
+  const late=emciaTeacherLateCashRows(t.id,m),study=tpCents(v.teacher),prior=tpCents(emciaTeacherLateCashTotal(t.id,m)),gross=study+prior;
+  const b=tpBalance(t.id,m,gross/100),adv=tpCents(b.direct)+tpCents(b.carry),net=Math.max(0,gross-adv);
+  const written=paper.find(p=>p.tid===t.id&&p.month===m)?.cents??null;
+  return {t,ar,v,late,study,prior,gross,b,adv,net,paid:tpCents(b.paid),due:tpCents(b.remain),written,students:new Set(ar.map(a=>a.sid)).size,rate:v.due?Math.min(100,v.paid/v.due*100):0};
+ }).filter(r=>r.t.active!==false||r.ar.length||r.gross||r.adv||r.paid||r.written!==null||teacherSettlement(r.t.id,m)).sort((a,b)=>b.v.paid-a.v.paid);
+}
+function teacherMatch(m,accounts){
+ const root=$('#teacherMatch');if(!root||!emciaCanViewManagement())return;
+ const rows=teacherMatchRows(m,accounts),fmt=c=>c==null?'—':money(c/100),sum=k=>rows.reduce((n,r)=>n+r[k],0);
+ const names=['الأستاذ','حصة الشهر','حصة المتأخرات','الإجمالي','التسبيقات','الصافي المحسوب','المؤدى بالتسوية','المتبقي المعتمد','الحساب الورقي','الفرق'];
+ const diff=r=>r.written===null?null:r.written-r.net;
+ const vals=r=>[objName(r.t),r.study,r.prior,r.gross,r.adv,r.net,r.paid,r.due,r.written,diff(r)];
+ const compared=()=>rows.filter(r=>r.written!==null);
+ const totals=()=>['المجموع',...['study','prior','gross','adv','net','paid','due'].map(sum),compared().length?sum('written'):null,compared().length?compared().reduce((n,r)=>n+diff(r),0):null];
+ const table=(h,body)=>'<div style="overflow:auto"><table><thead><tr>'+h.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+body+'</tbody></table></div>';
+ const tr=items=>'<tr>'+items.map(x=>'<td>'+x+'</td>').join('')+'</tr>';
+ const collection=['الأستاذ','المتعلمون','التسجيلات','المستحق','المؤدى','المتبقي','نسبة التحصيل','حصة الأستاذ','حصة EMCIA'];
+ const line=(title,n,count,v,rate)=>[title,n,count,...['due','paid','debt'].map(k=>money(v[k])),rate.toFixed(1)+'%',money(v.teacher),money(v.emcia)];
+ const total=emciaAccountTotals(accounts);
+ const collect=table(collection,rows.map(r=>tr(line(esc(objName(r.t)),r.students,r.ar.length,r.v,r.rate))).join('')+tr(line('<b>المجموع</b>',new Set(accounts.map(a=>a.sid)).size,accounts.length,total,total.due?Math.min(100,total.paid/total.due*100):0)));
+ const warn=r=>r.paid>Math.max(0,tpCents(r.b.approved)-r.adv)||tpCents(r.b.approved)!==r.gross;
+ const paint=d=>d===null?'—':'<bdi style="background:'+(d?'#ffe5dd;color:#882c16':'#daf6e9;color:#09553d')+';padding:4px;border-radius:5px">'+(d>0?'+':'')+fmt(d)+'</bdi>';
+ root.innerHTML=`<style>#teacherMatch td,#teacherMatch th{white-space:nowrap;width:auto;padding:7px!important}#teacherMatch input{width:108px;text-align:center}#teacherMatch button{width:auto}#teacherMatch .matchCards{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}#teacherMatch .matchCards div{padding:10px 3px;border-radius:10px;text-align:center;color:white;overflow-wrap:anywhere;font-size:13px}#teacherMatch .matchCards strong{display:block;color:white;font-size:16px}@media(max-width:820px){#teacherMatch .matchCards{grid-template-columns:repeat(3,minmax(0,1fr))}#teacherMatch .matchCards strong{font-size:13px}}</style>
+ <div class="card"><h3>التحصيل حسب الأستاذ</h3>${collect}<small>عدد المتعلمين في المجموع دون تكرار. حصة الأستاذ هنا تخص شهر الدراسة.</small></div>
+ <div class="card"><h3>مطابقة مستحقات الأساتذة · ${esc(m)}</h3><div id="tmCards" class="matchCards"></div>
+ <p>أدخل الصافي الورقي بعد خصم التسبيقات وقبل أداء التسوية. الفرق = الورقي − الصافي المحسوب. الخانة الفارغة تعني أن المقارنة لم تتم.</p>
+ ${table([...names,'التفاصيل'],rows.map((r,i)=>tr([...vals(r).slice(0,8).map((v,j)=>j?fmt(v):esc(v)+(warn(r)?' ⚠️':'')),'<input aria-label="الصافي الورقي '+esc(objName(r.t))+'" inputmode="decimal" dir="ltr" data-paper="'+i+'" value="'+(r.written===null?'':(r.written/100).toFixed(2))+'">','<span data-diff="'+i+'"></span>','<button data-detail="'+i+'">تحليل الفرق</button>'])).join('')+'<tr id="tmSum"></tr>')}
+ <p id="tmNote"></p><p class="muted">التسبيقات تشمل المرحّل. المؤدى والمتبقي حسب التسوية المعتمدة. ⚠️ راجع المستحق المعتمد أو مبلغ الأداء.</p>
+ <button id="tmSave">حفظ الحساب الورقي</button> <button id="tmPdf">PDF</button> <button id="tmExcel">Excel</button> <span id="tmStatus" role="status"></span><div id="tmDetail"></div></div>`;
+ const inputs=[...root.querySelectorAll('[data-paper]')];
+ let selected=-1;
+ function detail(i){
+  selected=i;const r=rows[i],box=$('#tmDetail'),b=r.b;
+  const ledger=emciaSessionLedger(today()<m+'-31'?today():m+'-31');
+  const detailRows=r.ar.map(a=>{
+   const receipts=a.mode==='session'?ledger.allocations.filter(x=>x.lesson.sid===a.sid&&x.lesson.gid===a.gid&&x.date.slice(0,7)===m).map(x=>'#'+esc(x.receipt.receiptNo||'—')+' · '+esc(x.receipt.date)+' · '+money(x.amount)).join('<br>'):emciaTeacherReceiptSources(a.sid,a.gid,m).filter(x=>x.date<=today()&&x.date.slice(0,7)<=m).map(x=>'#'+esc(x.receipt)+' · '+esc(x.date)+' · '+money(x.amount)).join('<br>');
+   return tr([esc(name(db.g,a.gid)),esc(name(db.s,a.sid)),emciaAccountMode(a.mode),receipts||'—',money(a.teacherDiscount),money(a.teacher)]);
+  });
+  const late=r.late.map(x=>tr([esc(name(db.g,x.gid)),esc(name(db.s,x.sid)),esc(x.month),'#'+esc(x.receipt)+' · '+esc(x.date)+' · '+money(x.amount),'—',money(x.teacher)]));
+  const excess=r.paid-Math.max(0,tpCents(b.approved)-r.adv);
+  box.innerHTML='<h3>تحليل الفرق · '+esc(objName(r.t))+'</h3><p>الصافي المحسوب '+fmt(r.net)+' · الورقي '+fmt(r.written)+' · الفرق '+paint(diff(r))+'</p><p>المستحق المحسوب '+fmt(r.gross)+' · المعتمد '+money(b.approved)+' · تسبيقات الشهر '+money(b.direct)+' · المرحّل السابق '+money(b.carry)+' · المرحّل المقبل '+money(b.next)+'</p>'+
+  (excess>0?'<p>⚠️ التسوية المسجّلة تتجاوز الصافي المعتمد بعد التسبيقات بمقدار '+fmt(excess)+'. تحقّق مما استلمه الأستاذ فعلاً.</p>':'')+
+  (tpCents(b.approved)!==r.gross?'<p>⚠️ المستحق المعتمد يختلف عن المحسوب بمقدار '+fmt(tpCents(b.approved)-r.gross)+'.</p>':'')+
+  table(['الفوج','المتعلم','النظام / شهر الدين','التوصيل · التاريخ · المبلغ','تخفيض الأستاذ','حصة الأستاذ'],detailRows.concat(late).join(''))+'<button id="tmHide">إغلاق التفاصيل</button>';
+  $('#tmHide').onclick=()=>{selected=-1;box.replaceChildren()};
+ }
+ function refresh(){
+  let bad=false;
+  inputs.forEach((el,i)=>{
+   const v=el.value.trim().replace(/[٠-٩]/g,c=>c.charCodeAt(0)-1632).replace(/[,٫]/,'.').replace(/\s/g,'');
+   const valid=!v||/^\d{1,9}(\.\d{1,2})?$/.test(v);
+   el.setCustomValidity(valid?'':'أدخل مبلغاً موجباً أو صفراً بمنزلتين عشريتين كحد أقصى');bad||=!valid;
+   rows[i].written=valid&&v?tpCents(v):null;
+   root.querySelector('[data-diff="'+i+'"]').innerHTML=valid?paint(diff(rows[i])):'قيمة غير صالحة';
+  });
+  const checked=compared(),absolute=checked.reduce((n,r)=>n+Math.abs(diff(r)),0);
+  $('#tmCards').innerHTML=[['إجمالي المستحقات',sum('gross'),'#194879'],['التسبيقات',sum('adv'),'#664087'],['صافي المستحقات',sum('net'),'#116047'],['المؤدى بالتسوية',sum('paid'),'#096675'],['المتبقي المعتمد',sum('due'),'#924607'],['مجموع الفروق المطلقة',checked.length?absolute:null,'#993243']].map(([k,v,c])=>'<div style="background:'+c+'">'+k+'<strong>'+fmt(v)+'</strong></div>').join('');
+  $('#tmSum').innerHTML=totals().map((v,j)=>'<th>'+(j?fmt(v):v)+'</th>').join('')+'<th></th>';
+  $('#tmNote').textContent='تمت مقارنة '+checked.length+' من '+rows.length+' · مجموع الورقي والفرق يخص الصفوف المقارنة فقط. الفروق المطلقة تمنع إخفاء فرق موجب بآخر سالب.';
+  for(const id of ['tmSave','tmPdf','tmExcel'])$('#'+id).disabled=bad;
+  if(selected>=0)detail(selected);
+ }
+ inputs.forEach(el=>el.oninput=()=>{refresh();$('#tmStatus').textContent='تغييرات غير محفوظة'});
+ root.querySelectorAll('[data-detail]').forEach(el=>el.onclick=()=>{detail(+el.dataset.detail);$('#tmDetail').scrollIntoView({block:'start'})});
+ $('#tmSave').onclick=()=>{
+  if(!emciaCanViewManagement()||inputs.some(x=>!x.validity.valid))return;
+  db.teacherPaper=(db.teacherPaper||[]).filter(x=>x.month!==m||!rows.some(r=>r.t.id===x.tid)).concat(compared().map(r=>({id:m+'-'+r.t.id,month:m,tid:r.t.id,cents:r.written})));
+  save();$('#tmStatus').textContent='تم الحفظ محلياً · راقب حالة المزامنة';
+ };
+ const data=()=>[names,...rows.map(vals),totals()].map(row=>row.map((v,j)=>typeof v==='number'?v/100:v));
+ const title='مطابقة مستحقات الأساتذة · '+m,file='EMCIA-'+m+'-teachers';
+ $('#tmExcel').onclick=()=>rcDownload(matchExcel([[title],...data(),[$('#tmNote').textContent],[],['التحصيل حسب الأستاذ'],collection,...rows.map(r=>[objName(r.t),r.students,r.ar.length,r.v.due,r.v.paid,r.v.debt,r.rate.toFixed(1)+'%',r.v.teacher,r.v.emcia]),['المجموع',new Set(accounts.map(a=>a.sid)).size,accounts.length,total.due,total.paid,total.debt,total.due?Math.min(100,total.paid/total.due*100).toFixed(1)+'%':'0%',total.teacher,total.emcia]]),file+'.xlsx');
+ $('#tmPdf').onclick=async()=>{
+  const paper=document.createElement('div');
+  paper.innerHTML='<h2>EMCIA · '+esc(title)+'</h2>'+table(names,[...rows.map(vals),totals()].map(row=>tr(row.map((v,j)=>j?fmt(v):esc(v)))).join(''))+'<p>'+esc($('#tmNote').textContent)+'</p><p>الفرق = الورقي − الصافي المحسوب</p><h3>التحصيل حسب الأستاذ</h3>'+collect;
+  try{rcDownload(await rcTeacherPDF(paper,true),file+'.pdf')}catch(e){alert('تعذر إنشاء ملف PDF')}
+ };
+ refresh();
+}
 function analysis(){
  let m=window.fam||nowMonth(),ens=activeEnrollmentsForMonth(m),accounts=emciaAccountRows(m),totals=emciaAccountTotals(accounts),due=totals.due,ps=emciaAnalysisPayments(m),paid=totals.paid,remain=totals.debt,rate=due?Math.min(100,paid/due*100):0;
  const previousMonth=monthShift(m,-1),prevEns=activeEnrollmentsForMonth(previousMonth);
@@ -6287,14 +6394,14 @@ function analysis(){
  }));
  const trendMax=Math.max(1,...trend.flatMap(x=>[x.due,x.paid]));
  const trendChart='<div style="display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px;align-items:end;min-height:220px;margin:14px 0">'+trend.map(x=>'<div style="display:flex;flex-direction:column;justify-content:end;align-items:center;min-width:0;height:220px;gap:5px"><div style="display:flex;align-items:end;justify-content:center;gap:3px;width:100%;height:185px"><div title="المستحقات: '+esc(money(x.due))+'" aria-label="'+esc(x.month+' المستحقات '+money(x.due))+'" style="width:40%;max-width:30px;height:'+Math.max(3,Math.round(x.due/trendMax*150))+'px;background:#a7b6c5;border-radius:4px 4px 0 0"></div><div title="المحصل: '+esc(money(x.paid))+'" aria-label="'+esc(x.month+' المحصل '+money(x.paid))+'" style="width:40%;max-width:30px;height:'+Math.max(3,Math.round(x.paid/trendMax*150))+'px;background:#267a94;border-radius:4px 4px 0 0"></div></div><span style="font-size:11px;direction:ltr">'+esc(x.month.slice(5))+'</span><span style="font-size:11px;font-weight:700;white-space:nowrap" title="نسبة التحصيل في '+esc(x.month)+'">'+(x.due?(x.paid/x.due*100).toFixed(1)+'%':'—')+'</span></div>').join('')+'</div>';
- let rows=db.t.filter(t=>t.active!==false).map(t=>{const ar=accounts.filter(r=>by(db.g,r.gid)?.tid===t.id),v=emciaAccountTotals(ar);return {name:objName(t),students:new Set(ar.map(r=>r.sid)).size,enroll:ar.length,due:v.due,paid:v.paid,remain:v.debt,rate:v.due?Math.min(100,v.paid/v.due*100):0,emcia:v.emcia}}).sort((a,b)=>b.paid-a.paid);
+
  let gr=db.g.filter(g=>g.active!==false).map(g=>{const ar=accounts.filter(r=>r.gid===g.id),v=emciaAccountTotals(ar);return {name:g.n,teacher:objName(by(db.t,g.tid)),n:ar.length,due:v.due,paid:v.paid,remain:v.debt,rate:v.due?Math.min(100,v.paid/v.due*100):0}}).filter(x=>x.n||x.paid).sort((a,b)=>b.paid-a.paid);
  $("#analysis").innerHTML=`<div class="card"><h3>التحليل المالي والتحصيل</h3><div class="row"><div><label>شهر التحليل</label><input type="month" value="${m}" onchange="window.fam=this.value;analysis()"></div></div></div><div class="grid analysis-kpi-strip"><div class="card" data-fin-tone="blue"><div class="muted">إجمالي الاستحقاقات</div><div class="kpi">${money(due)}</div></div><div class="card" data-fin-tone="green"><div class="muted">المؤدى عن استحقاقات الشهر</div><div class="kpi">${money(paid)}</div></div><div class="card" data-fin-tone="orange"><div class="muted">المتبقي للتحصيل</div><div class="kpi">${money(remain)}</div></div><div class="card" data-fin-tone="teal"><div class="muted">نسبة التحصيل</div><div class="kpi">${rate.toFixed(1)}%</div></div><div class="card" data-fin-tone="purple"><div class="muted">التسجيلات المستحقة</div><div class="kpi">${ens.length}</div></div></div>
  <div class="card"><h3>مقارنة بالشهر السابق (${previousMonth})</h3><div class="grid analysis-kpi-strip"><div class="card" data-fin-tone="blue"><div class="muted">تحصيل الشهر السابق</div><div class="kpi">${money(prevPaid)}</div></div><div class="card" data-fin-tone="${changePaid<0?"red":changePaid>0?"green":"blue"}"><div class="muted">فرق التحصيل</div><div class="kpi">${money(changePaid)}</div></div><div class="card" data-fin-tone="teal"><div class="muted">نسبة تحصيل الشهر السابق</div><div class="kpi">${prevRate.toFixed(1)}%</div></div><div class="card" data-fin-tone="${changeRate<0?"red":changeRate>0?"green":"blue"}"><div class="muted">فرق نسبة التحصيل</div><div class="kpi">${changeLabel(changeRate,' نقطة')}</div></div></div><p class="muted">مقارنة حسب شهر الاستحقاق، لا حسب تاريخ قبض المبلغ. الفرق الموجب يعني زيادة مقارنة بالشهر السابق.</p></div>
  <div class="card"><h3>المؤشرات الإدارية للشهر المختار</h3><div class="grid analysis-kpi-strip"><div class="card" data-fin-tone="blue"><div class="muted">المتعلمون المسجلون (دون تكرار)</div><div class="kpi">${studentCount}</div></div><div class="card" data-fin-tone="purple"><div class="muted">الأفواج النشطة ذات التسجيلات</div><div class="kpi">${activeGroupCount}</div></div><div class="card" data-fin-tone="green"><div class="muted">متعـلمون لديهم أداء عن الشهر</div><div class="kpi">${paidStudentCount}</div></div><div class="card" data-fin-tone="orange"><div class="muted">تسجيلات بأداء ناقص أو غير مؤدى</div><div class="kpi">${unpaidEnrollments}</div></div></div><p class="muted">تُحسب أعداد المتعلمين دون تكرار، بينما يُحسب التأخر على مستوى التسجيل في الفوج. الأرقام تخص الشهر المختار ولا تشمل بالضرورة متأخرات الأشهر السابقة.</p></div>
  <div class="card"><h3>المستحقات والتحصيل خلال آخر ستة أشهر حتى ${m}</h3><p class="muted"><span style="color:#778b9e">■</span> المستحقات &nbsp; <span style="color:#267a94">■</span> المحصل — بالدرهم. المس القيم أو مرر المؤشر فوق الأعمدة لمعرفة المبالغ.</p>${trendChart}<p class="muted">الأشهر مرتبة من الأقدم يساراً إلى الأحدث يميناً. النسبة أسفل كل شهر = المحصل ÷ المستحقات × 100؛ والشرطة تعني عدم وجود مستحقات. المبالغ منسوبة إلى شهر الاستحقاق؛ التدريس بالحصة حسب شهر إنجازها، دون احتساب الرصيد المسبق تحصيلاً للحصص.</p></div>
- <div class="card"><h3>التحصيل حسب الأستاذ</h3><table><tr><th>الأستاذ</th><th>المتعلمون</th><th>التسجيلات</th><th>المستحق</th><th>المؤدى</th><th>المتبقي</th><th>نسبة التحصيل</th><th>حصة EMCIA</th></tr>${rows.map(r=>`<tr><td>${esc(r.name)}</td><td>${r.students}</td><td>${r.enroll}</td><td>${money(r.due)}</td><td>${money(r.paid)}</td><td>${money(r.remain)}</td><td>${r.rate.toFixed(1)}%</td><td>${money(r.emcia)}</td></tr>`).join("")}</table></div>
- <div class="card"><h3>التحصيل حسب الفوج</h3><table><tr><th>الفوج</th><th>الأستاذ</th><th>التسجيلات</th><th>المستحق</th><th>المؤدى</th><th>المتبقي</th><th>نسبة التحصيل</th></tr>${gr.map(r=>`<tr><td>${esc(r.name)}</td><td>${esc(r.teacher)}</td><td>${r.n}</td><td>${money(r.due)}</td><td>${money(r.paid)}</td><td>${money(r.remain)}</td><td>${r.rate.toFixed(1)}%</td></tr>`).join("")}</table></div><div class="card"><h3>قراءة المؤشرات</h3><p>تفصل هذه الصفحة بين <b>الاستحقاق</b> و<b>التحصيل الفعلي</b>. ويُنسب الأداء إلى شهر الاستحقاق الذي يغطيه، حتى لو تم قبضه لاحقاً.</p><p class="muted">الشهر الأول يعتمد الاستحقاق الاستثنائي المسجل عند التسجيل إن وجد، وإلا يعتمد الواجب الشهري الكامل للفوج.</p></div>${emciaAccountsHTML(m,{shares:true})}`;applyLang()
+ <div id="teacherMatch"></div>
+ <div class="card"><h3>التحصيل حسب الفوج</h3><table><tr><th>الفوج</th><th>الأستاذ</th><th>التسجيلات</th><th>المستحق</th><th>المؤدى</th><th>المتبقي</th><th>نسبة التحصيل</th></tr>${gr.map(r=>`<tr><td>${esc(r.name)}</td><td>${esc(r.teacher)}</td><td>${r.n}</td><td>${money(r.due)}</td><td>${money(r.paid)}</td><td>${money(r.remain)}</td><td>${r.rate.toFixed(1)}%</td></tr>`).join("")}</table></div><div class="card"><h3>قراءة المؤشرات</h3><p>تفصل هذه الصفحة بين <b>الاستحقاق</b> و<b>التحصيل الفعلي</b>. ويُنسب الأداء إلى شهر الاستحقاق الذي يغطيه، حتى لو تم قبضه لاحقاً.</p><p class="muted">الشهر الأول يعتمد الاستحقاق الاستثنائي المسجل عند التسجيل إن وجد، وإلا يعتمد الواجب الشهري الكامل للفوج.</p></div>${emciaAccountsHTML(m,{shares:true})}`;teacherMatch(m,accounts);applyLang()
 }
 
 function reports(){
@@ -6651,7 +6758,7 @@ window.addEventListener('beforeunload',event=>{
 const operationalUrl=api+'/rest/v1/emcia_operational_state_v2';
 const financialUrl=api+'/rest/v1/emcia_financial_state_v2';
 const operationalKeys=['reviewEvents','duplicateDismissals','subj','t','s','g','e','p','sp','sc','att','at2','sch','rooms','tatt','wait','wls','cash','shifts'];
-const financialKeys=['tp','adj','x','oi','sv','obligations'];
+const financialKeys=['tp','adj','x','oi','sv','obligations','teacherPaper'];
 const restrictedFields={sc:['unitTeacherDiscount'],g:[],e:['discountTeacher','discountEmcia'],p:['discountTeacher','discountEmcia','allocationShares']};
 const financialFieldPattern=/^(teacherShare|emciaShare|instituteShare|teacherDue|emciaDue|salary|profit|netProfit|commission)$/i;
 let opRevision=0,finRevision=0,legacyFinancialIds={};
