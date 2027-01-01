@@ -5,7 +5,7 @@
 <title>EMCIA Gestion</title>
 <script src="./emcia-translations.js"></script>
 <script src="./emcia-i18n.js"></script>
-<meta name="emcia-release" content="2027.01.01.05">
+<meta name="emcia-release" content="2027.01.01.06">
 <meta name="application-name" content="EMCIA Gestion">
 <meta name="apple-mobile-web-app-title" content="EMCIA Gestion">
 <meta name="theme-color" content="#102a43">
@@ -858,7 +858,7 @@ main .page:not(#workspace):not(#home) textarea:focus-visible{outline:2px solid #
 <summary id="emcia-sync-indicator" data-sync-state="pending" aria-label="حالة الاتصال والمزامنة"><span aria-hidden="true"></span></summary>
 <div id="emcia-cloud-detail" aria-hidden="true"></div>
 </details>
-<button type="button" data-emcia-untranslated id="emcia-release" dir="ltr">2027.01.01.05</button>
+<button type="button" data-emcia-untranslated id="emcia-release" dir="ltr">2027.01.01.06</button>
 <span id="emcia-cloud-status" class="emcia-visually-hidden" role="status" aria-live="polite"></span>
 </div>
 </header>
@@ -909,11 +909,11 @@ let db={
  obligations:Array.isArray(raw.obligations)?raw.obligations:[], x:Array.isArray(raw.x)?raw.x:[], oi:Array.isArray(raw.oi)?raw.oi:[], sv:Array.isArray(raw.sv)?raw.sv:[], att:Array.isArray(raw.att)?raw.att:[], sch:Array.isArray(raw.sch)?raw.sch:[], rooms:Array.isArray(raw.rooms)?raw.rooms:[], reserveGoals:raw.reserveGoals&&typeof raw.reserveGoals==="object"&&!Array.isArray(raw.reserveGoals)?{low:Number(raw.reserveGoals.low)||0,dev:Number(raw.reserveGoals.dev)||0}:{low:0,dev:0}
 };
 if(!db.rooms.length)db.rooms=[
- {id:"room30",n:"القاعة 1",cap:30,active:true},
- {id:"room20",n:"القاعة 2",cap:20,active:true},
+ {id:"room30",n:"القاعة 1",cap:8,active:true},
+ {id:"room20",n:"القاعة 2",cap:10,active:true},
  {id:"room18",n:"القاعة 3",cap:18,active:true},
- {id:"room10",n:"القاعة 4",cap:10,active:true},
- {id:"room8",n:"القاعة 5",cap:8,active:true}
+ {id:"room10",n:"القاعة 4",cap:20,active:true},
+ {id:"room8",n:"القاعة 5",cap:30,active:true}
 ];
 db.rooms=db.rooms.map(r=>({...r,active:r.active!==false,cap:+r.cap||0}));
 db.sch=db.sch.map(s=>({...s,active:s.active!==false}));
