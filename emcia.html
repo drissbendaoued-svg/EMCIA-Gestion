@@ -5,7 +5,7 @@
 <title>EMCIA Gestion</title>
 <script src="./emcia-translations.js"></script>
 <script src="./emcia-i18n.js"></script>
-<meta name="emcia-release" content="2027.01.01.07">
+<meta name="emcia-release" content="2027.01.01.08">
 <meta name="application-name" content="EMCIA Gestion">
 <meta name="apple-mobile-web-app-title" content="EMCIA Gestion">
 <meta name="theme-color" content="#102a43">
@@ -858,7 +858,7 @@ main .page:not(#workspace):not(#home) textarea:focus-visible{outline:2px solid #
 <summary id="emcia-sync-indicator" data-sync-state="pending" aria-label="حالة الاتصال والمزامنة"><span aria-hidden="true"></span></summary>
 <div id="emcia-cloud-detail" aria-hidden="true"></div>
 </details>
-<button type="button" data-emcia-untranslated id="emcia-release" dir="ltr">2027.01.01.07</button>
+<button type="button" data-emcia-untranslated id="emcia-release" dir="ltr">2027.01.01.08</button>
 <span id="emcia-cloud-status" class="emcia-visually-hidden" role="status" aria-live="polite"></span>
 </div>
 </header>
@@ -6374,6 +6374,103 @@ function teacherMatch(m,accounts){
  };
  refresh();
 }
+function advanceBreakdown(){
+ const out=[];
+ for(const p of db.p){
+  const paid=p.date?.slice(0,7)||p.receiptMonth;
+  if(!paid||p.voidedAt||p.cancelledAt||!(+p.a>0))continue;
+  const en=by(db.e,p.enrollmentId||p.eid),sid=p.sid||en?.sid,gid=p.gid||en?.gid,tid=by(db.g,gid)?.tid;
+  const factor=p.netAfterRefund==null?1:Math.max(0,Number(p.netAfterRefund)||0)/Number(p.a);
+  const parts=new Map();
+  for(const a of paymentAllocations(p))if(a.month>paid&&+a.amount>0)parts.set(a.month,(parts.get(a.month)||0)+Number(a.amount));
+  for(const [due,value] of parts){
+   const amount=tpCents(value*factor);if(!amount)continue;
+   const shares=emciaMonthlyRecognizedParts(p,due);
+   out.push({paid,due,sid,gid,tid,student:name(db.s,sid),teacher:name(db.t,tid),group:name(db.g,gid),ref:p.receiptNo||p.receipt||p.number||'—',date:p.date||paid,amount,prof:tpCents(shares.teacher),org:tpCents(shares.emcia)});
+  }
+ }
+ return out;
+}
+function advanceAnalysisTab(month){
+ if(!emciaCanViewManagement())return;
+ const host=$('#analysis'),general=document.createElement('div'),box=document.createElement('div'),bar=document.createElement('div');
+ general.append(...host.childNodes);box.id='advAnalytics';box.hidden=true;
+ bar.className='row';bar.innerHTML='<button type="button">التحليل المالي والتحصيل</button><button type="button">تحليل التسبيقات</button>';
+ host.append(bar,general,box);
+ function select(on){
+  general.hidden=on;box.hidden=!on;
+  [...bar.children].forEach((b,i)=>{b.className=i===Number(on)?'':'secondary';b.setAttribute('aria-pressed',String(i===Number(on)))});
+  if(on&&!box.childNodes.length)renderAdvances();
+ }
+ bar.children[0].onclick=()=>select(false);bar.children[1].onclick=()=>select(true);select(false);
+ function renderAdvances(){
+  const data=advanceBreakdown(),E=esc;
+  box.innerHTML=`<style>#advAnalytics .af{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));gap:10px;align-items:end}#advAnalytics .ak{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin:14px 0}#advAnalytics .ak div{border-radius:10px;color:white;text-align:center;padding:12px 3px;overflow-wrap:anywhere}#advAnalytics .ak bdi{display:block;font-size:1.13em;font-weight:bold;color:white}#advAnalytics table :is(td,th){white-space:nowrap;width:auto}#advAnalytics table button{width:auto}#advAnalytics .af label{min-width:0} @media(max-width:820px){#advAnalytics .ak{grid-template-columns:repeat(3,minmax(0,1fr));font-size:12px}}</style>
+  <div class="card"><h3>تحليل تسبيقات المتعلمين</h3>
+  <div class="af"><label>نوع التسبيق<select id="avMode"><option value="due">واردة من أشهر سابقة</option><option value="paid">مخصصة لأشهر مقبلة</option></select></label>
+  <label>شهر التحليل<input id="avMonth" type="month" value="${E(month)}"></label><label><span id="avOther"></span><input id="avExtra" type="month"></label>
+  <label>الأستاذ<select id="avTeacher"></select></label><label>الفوج<select id="avGroup"></select></label>
+  <label>المتعلم أو رقم التوصيل<input type="search" id="avFind"></label><button id="avClear">إعادة ضبط</button></div><p id="avCaption"></p>
+  <div class="af"><button id="avPdf">PDF</button><button id="avExcel">Excel</button></div></div><div id="avOutput"></div>`;
+  const mode=$('#avMode'),main=$('#avMonth'),extra=$('#avExtra'),t=$('#avTeacher'),g=$('#avGroup'),q=$('#avFind'),output=$('#avOutput');
+  const normalize=s=>String(s??'').toLowerCase().replace(/[أإآ]/g,'ا').replace(/[٠-٩]/g,d=>d.charCodeAt(0)-1632).trim();
+  const distinct=(list,k)=>[...new Set(list.map(r=>r[k]).filter(Boolean))];
+  const totals=list=>['amount','prof','org'].map(k=>list.reduce((n,r)=>n+r[k],0)/100);
+  const summary=(list,key)=>[...new Set(list.map(r=>r[key]))].map(id=>list.filter(r=>r[key]===id));
+  function options(el,list,key,label,title){
+   const old=el.value;
+   el.innerHTML='<option value="">'+title+'</option>'+summary(list,key).filter(a=>a[0][key]).map(a=>'<option value="'+E(a[0][key])+'">'+E(a[0][label])+'</option>').join('');
+   if([...el.options].some(o=>o.value===old))el.value=old;
+  }
+  function draw(){
+   const incoming=mode.value==='due',other=incoming?'paid':'due';
+   $('#avOther').textContent=incoming?'شهر الأداء (اختياري)':'شهر الاستحقاق (اختياري)';
+   const base=data.filter(r=>r[mode.value]===main.value&&(!extra.value||r[other]===extra.value));
+   options(t,base,'tid','teacher','جميع الأساتذة');
+   const filtered=base.filter(r=>!t.value||r.tid===t.value);
+   options(g,filtered,'gid','group','جميع الأفواج');
+   const list=filtered.filter(r=>(!g.value||g.value===r.gid)&&normalize([r.ref,r.student,by(db.s,r.sid)?.nFr,by(db.s,r.sid)?.nAr].join(' ')).includes(normalize(q.value))).sort((a,b)=>a.date.localeCompare(b.date));
+   const caption=(incoming?'استحقاقات '+main.value+' المقبوضة قبل بداية الشهر':'مقبوضات '+main.value+' المخصصة لأشهر لاحقة')+(extra.value?' · '+$('#avOther').textContent.replace(' (اختياري)','')+' '+extra.value:'')+' · '+t.selectedOptions[0].text+' · '+g.selectedOptions[0].text+(q.value?' · '+q.value:'');
+   $('#avCaption').textContent=caption;
+   const sums=totals(list),counts=['sid','gid','tid'].map(k=>distinct(list,k).length),cards=['مجموع التسبيقات','حصة الأساتذة','حصة المؤسسة','المتعلمون','الأفواج','الأساتذة'];
+   const values=[...sums,...counts],fees=['التسبيقات','حصة الأستاذ','حصة المؤسسة'];
+   const teachers=summary(list,'tid'),groups=summary(list,'gid');
+   const sections=[
+   ['حسب الأستاذ',['الأستاذ','الأفواج','المتعلمون',...fees],teachers.map(a=>[a[0].teacher,distinct(a,'gid').length,distinct(a,'sid').length,...totals(a)]),['المجموع',counts[1],counts[0],...sums]],
+   ['حسب الفوج',['الفوج','الأستاذ','المتعلمون',...fees],groups.map(a=>[a[0].group,a[0].teacher,distinct(a,'sid').length,...totals(a)]),['المجموع','',counts[0],...sums]],
+   ['تفاصيل التواصيل',['المتعلم','التوصيل','الأستاذ','الفوج','تاريخ الأداء','شهر الاستحقاق',...fees],list.map(r=>[r.student,String(r.ref),r.teacher,r.group,r.date,r.due,...totals([r])]),['المجموع','','','','','',...sums]]];
+   const warning=list.reduce((n,r)=>n+r.amount-r.prof-r.org,0);
+   const note=warning?'فرق بين المبلغ والحصتين يحتاج مراجعة · '+money(warning/100):'يُحتسب كل متعلم مرة واحدة في الإجمالي، ويظهر من التوصيل المركب الجزء المخصص لشهر الاستحقاق فقط.';
+   function report(clickable){
+    return sections.map(([title,h,rows,total],idx)=>{
+     const row=(cells,i)=>'<tr>'+cells.map((v,j)=>{
+      const id=idx===0?teachers[i]?.[0].tid:idx===1?groups[i]?.[0].gid:null;
+      const label=E(j>=cells.length-3?money(v):v);
+      return '<td>'+(clickable&&id&&!j?'<button data-level="'+idx+'" data-id="'+E(id)+'">'+label+'</button>':label)+'</td>';
+     }).join('')+'</tr>';
+     return '<div class="card"><h3>'+title+'</h3><div style="overflow:auto"><table><thead><tr>'+h.map(v=>'<th>'+v+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row).join('')+row(total,-1)+'</tbody></table></div></div>';
+    }).join('');
+   }
+   output.innerHTML='<div class="ak">'+cards.map((v,i)=>'<div style="background:'+['#214d86','#096753','#653c8a','#91471b','#126376','#554536'][i]+'">'+v+'<bdi>'+(i<3?money(values[i]):values[i])+'</bdi></div>').join('')+'</div>'+(list.length?'<p>'+E(note)+'</p>'+report(true):'<div class="card">لا توجد تسبيقات مطابقة. راجع الشهر ونوع التسبيق والفلاتر.</div>');
+   output.querySelectorAll('[data-level]').forEach(b=>b.onclick=()=>{
+    const level=Number(b.dataset.level);
+    if(!level){t.value=b.dataset.id;g.value=''}else g.value=b.dataset.id;
+    draw();output.querySelectorAll('h3')[level+1]?.scrollIntoView({block:'start'});
+   });
+   const file='EMCIA-advances-'+mode.value+'-'+main.value;
+   $('#avExcel').disabled=$('#avPdf').disabled=!list.length;
+   $('#avExcel').onclick=()=>rcDownload(matchExcel([[caption],cards,values,[note],...sections.flatMap(([title,h,rows,total])=>[[],[title],h,...rows,total])]),file+'.xlsx');
+   $('#avPdf').onclick=async()=>{
+    const paper=document.createElement('div');
+    paper.innerHTML='<h2>EMCIA · تحليل التسبيقات</h2><p>'+E(caption)+'</p><p>'+E(note)+'</p>'+report(false);
+    try{rcDownload(await rcTeacherPDF(paper,true),file+'.pdf')}catch(e){alert('تعذر إنشاء PDF')}
+   };
+  }
+  mode.onchange=()=>{extra.value='';draw()};main.onchange=extra.onchange=g.onchange=q.oninput=draw;t.onchange=()=>{g.value='';draw()};
+  $('#avClear').onclick=()=>{mode.value='due';main.value=month;t.value=g.value=q.value=extra.value='';draw()};
+  draw();
+ }
+}
 function analysis(){
  let m=window.fam||nowMonth(),ens=activeEnrollmentsForMonth(m),accounts=emciaAccountRows(m),totals=emciaAccountTotals(accounts),due=totals.due,ps=emciaAnalysisPayments(m),paid=totals.paid,remain=totals.debt,rate=due?Math.min(100,paid/due*100):0;
  const previousMonth=monthShift(m,-1),prevEns=activeEnrollmentsForMonth(previousMonth);
@@ -6401,7 +6498,7 @@ function analysis(){
  <div class="card"><h3>المؤشرات الإدارية للشهر المختار</h3><div class="grid analysis-kpi-strip"><div class="card" data-fin-tone="blue"><div class="muted">المتعلمون المسجلون (دون تكرار)</div><div class="kpi">${studentCount}</div></div><div class="card" data-fin-tone="purple"><div class="muted">الأفواج النشطة ذات التسجيلات</div><div class="kpi">${activeGroupCount}</div></div><div class="card" data-fin-tone="green"><div class="muted">متعـلمون لديهم أداء عن الشهر</div><div class="kpi">${paidStudentCount}</div></div><div class="card" data-fin-tone="orange"><div class="muted">تسجيلات بأداء ناقص أو غير مؤدى</div><div class="kpi">${unpaidEnrollments}</div></div></div><p class="muted">تُحسب أعداد المتعلمين دون تكرار، بينما يُحسب التأخر على مستوى التسجيل في الفوج. الأرقام تخص الشهر المختار ولا تشمل بالضرورة متأخرات الأشهر السابقة.</p></div>
  <div class="card"><h3>المستحقات والتحصيل خلال آخر ستة أشهر حتى ${m}</h3><p class="muted"><span style="color:#778b9e">■</span> المستحقات &nbsp; <span style="color:#267a94">■</span> المحصل — بالدرهم. المس القيم أو مرر المؤشر فوق الأعمدة لمعرفة المبالغ.</p>${trendChart}<p class="muted">الأشهر مرتبة من الأقدم يساراً إلى الأحدث يميناً. النسبة أسفل كل شهر = المحصل ÷ المستحقات × 100؛ والشرطة تعني عدم وجود مستحقات. المبالغ منسوبة إلى شهر الاستحقاق؛ التدريس بالحصة حسب شهر إنجازها، دون احتساب الرصيد المسبق تحصيلاً للحصص.</p></div>
  <div id="teacherMatch"></div>
- <div class="card"><h3>التحصيل حسب الفوج</h3><table><tr><th>الفوج</th><th>الأستاذ</th><th>التسجيلات</th><th>المستحق</th><th>المؤدى</th><th>المتبقي</th><th>نسبة التحصيل</th></tr>${gr.map(r=>`<tr><td>${esc(r.name)}</td><td>${esc(r.teacher)}</td><td>${r.n}</td><td>${money(r.due)}</td><td>${money(r.paid)}</td><td>${money(r.remain)}</td><td>${r.rate.toFixed(1)}%</td></tr>`).join("")}</table></div><div class="card"><h3>قراءة المؤشرات</h3><p>تفصل هذه الصفحة بين <b>الاستحقاق</b> و<b>التحصيل الفعلي</b>. ويُنسب الأداء إلى شهر الاستحقاق الذي يغطيه، حتى لو تم قبضه لاحقاً.</p><p class="muted">الشهر الأول يعتمد الاستحقاق الاستثنائي المسجل عند التسجيل إن وجد، وإلا يعتمد الواجب الشهري الكامل للفوج.</p></div>${emciaAccountsHTML(m,{shares:true})}`;teacherMatch(m,accounts);applyLang()
+ <div class="card"><h3>التحصيل حسب الفوج</h3><table><tr><th>الفوج</th><th>الأستاذ</th><th>التسجيلات</th><th>المستحق</th><th>المؤدى</th><th>المتبقي</th><th>نسبة التحصيل</th></tr>${gr.map(r=>`<tr><td>${esc(r.name)}</td><td>${esc(r.teacher)}</td><td>${r.n}</td><td>${money(r.due)}</td><td>${money(r.paid)}</td><td>${money(r.remain)}</td><td>${r.rate.toFixed(1)}%</td></tr>`).join("")}</table></div><div class="card"><h3>قراءة المؤشرات</h3><p>تفصل هذه الصفحة بين <b>الاستحقاق</b> و<b>التحصيل الفعلي</b>. ويُنسب الأداء إلى شهر الاستحقاق الذي يغطيه، حتى لو تم قبضه لاحقاً.</p><p class="muted">الشهر الأول يعتمد الاستحقاق الاستثنائي المسجل عند التسجيل إن وجد، وإلا يعتمد الواجب الشهري الكامل للفوج.</p></div>${emciaAccountsHTML(m,{shares:true})}`;teacherMatch(m,accounts);advanceAnalysisTab(m);applyLang()
 }
 
 function reports(){
