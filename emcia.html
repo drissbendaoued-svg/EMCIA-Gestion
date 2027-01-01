@@ -5,7 +5,7 @@
 <title>EMCIA Gestion</title>
 <script src="./emcia-translations.js"></script>
 <script src="./emcia-i18n.js"></script>
-<meta name="emcia-release" content="2027.01.01.02">
+<meta name="emcia-release" content="2027.01.01.03">
 <meta name="application-name" content="EMCIA Gestion">
 <meta name="apple-mobile-web-app-title" content="EMCIA Gestion">
 <meta name="theme-color" content="#102a43">
@@ -858,7 +858,7 @@ main .page:not(#workspace):not(#home) textarea:focus-visible{outline:2px solid #
 <summary id="emcia-sync-indicator" data-sync-state="pending" aria-label="حالة الاتصال والمزامنة"><span aria-hidden="true"></span></summary>
 <div id="emcia-cloud-detail" aria-hidden="true"></div>
 </details>
-<button type="button" data-emcia-untranslated id="emcia-release" dir="ltr">2027.01.01.02</button>
+<button type="button" data-emcia-untranslated id="emcia-release" dir="ltr">2027.01.01.03</button>
 <span id="emcia-cloud-status" class="emcia-visually-hidden" role="status" aria-live="polite"></span>
 </div>
 </header>
@@ -889,7 +889,7 @@ main .page:not(#workspace):not(#home) textarea:focus-visible{outline:2px solid #
 <section id="attendance" class="page"></section>
 <section id="teacheratt" class="page"></section>
 <section id="arrears" class="page"></section>
-<section id="analysis" class="page"></section><section id="receiptreview" class="page"></section><section id="financeoperations" class="page"></section><section id="accountdesk" class="page"></section>
+<section id="analysis" class="page"></section><section id="receiptreview" class="page"></section><section id="financeoperations" class="page"></section><section id="accountdesk" class="page"></section><section id="reconcile" class="page"></section>
 <section id="reports" class="page"></section>
 <section id="exports" class="page"></section>
 <section id="backup" class="page"></section>
@@ -1084,7 +1084,7 @@ const NAV_GROUPS=[
  ["academic","الإدارة",[["teachers","إضافة أستاذ"],["students","تسجيل متعلم"],["groups","إضافة فوج"],["enroll","إضافة متعلم لفوج"],["waiting","لوائح الانتظار"]]],
  ["dailycat","التدبير اليومي",[["daily","التشغيل اليومي"],["alerts","التنبيهات"],["schedule","استعمال الزمن"],["attendance","الحضور والغياب"],["teacheratt","غياب الأساتذة والتعويضات"]]],
  ["finance","المالية",[["payments","الأداءات"],["advances","التسبيقات"],["cashbox","الصندوق"],["shifts","المناوبات"],["adjustments","التسوية الاستثنائية"],["teacherpay","تسوية مستحقات الأساتذة"],["expenses","المداخيل والمصاريف"],["arrears","متابعة المتأخرات"]]],
- ["managementfinance","المحاسبة والتدبير",[["financeoperations","شاشة المتابعة"],["accountdesk","مكتب المحاسبة"],["receiptreview","مراجعة التواصيل"],["analysis","التحليل المالي"]]],
+ ["managementfinance","المحاسبة والتدبير",[["financeoperations","شاشة المتابعة"],["accountdesk","مكتب المحاسبة"],["receiptreview","مراجعة التواصيل"],["reconcile","المطابقة والإقفال"],["analysis","التحليل المالي"]]],
  ["filescat","الملفات والمتابعة",[["studentfile","ملف المتعلم"],["teacherfile","ملف الأستاذ"]]],
  ["reportcat","التقارير والأرشفة",[["reportcenter","التقارير"],["backup","النسخ الاحتياطي"]]],
  ["certcat","الإشهاد والشواهد",[["certification","إعداد الشواهد"]]]
@@ -1092,7 +1092,7 @@ const NAV_GROUPS=[
 function emciaRole(){return window.EMCIA_CURRENT_ROLE||"secretary_morning"}
 function emciaIsSecretary(){return emciaRole()==="secretary_morning"||emciaRole()==="secretary_evening"}
 function emciaCanViewManagement(){return emciaRole()==="director"||emciaRole()==="accountant"}
-function emciaCanOpenPage(id){return !emciaIsSecretary()||!["budget","analysis","receiptreview","financeoperations"].includes(id)}
+function emciaCanOpenPage(id){if(id==="reconcile")return emciaCanViewManagement();return !emciaIsSecretary()||!["budget","analysis","receiptreview","financeoperations"].includes(id)}
 let navCategory=window.navCategory||"";
 function nav(){
  let active=document.querySelector(".page.active")?.id;
@@ -1136,6 +1136,137 @@ function enterApp(){
  applyLang();
 }
 
+function reconcileData(month){
+ const days={},get=date=>days[date]??={date,lines:[],shifts:[]};
+ for(const key of ['cash','shifts','p','sp','oi','x','tp','adj']){
+  for(const x of db[key]||[]){
+   if(!x.date?.startsWith(month+'-')||x.voidedAt||x.deletedAt||x.cancelledAt)continue;
+   const d=get(x.date);
+   if(key==='cash'){d.open=x.actual;continue}
+   if(key==='shifts'){d.shifts.push(x);continue}
+   const amt=tpCents(key==='adj'?x.refund:key==='tp'?x.amount:x.a);
+   if(!amt)continue;
+   const receipt=key==='p'||key==='sp';
+   const title=receipt?'توصيل '+(x.receiptNo||'—')+' · '+name(db.s,x.sid):key==='tp'?(x.kind==='advance'?'تسبيق':'تسوية')+' · '+name(db.t,x.tid):key==='adj'?'إرجاع · '+name(db.s,x.sid):x.cat||'أخرى';
+   const mode=x.method==='cash'?'cash':['bank','transfer','cheque'].includes(x.method)?'outside':'';
+   d.lines.push({id:key+':'+x.id,title,mode,method:x.method||'',amount:['x','tp','adj'].includes(key)?-amt:amt,actor:receipt?deskWho(x.deskCreator):'',ref:x.paymentRef||'',month:x.month||'',note:x.note||''});
+  }
+ }
+ for(const d of Object.values(days)){
+  d.shifts.sort((a,b)=>a.type.localeCompare(b.type));
+  d.open??=d.shifts[0]?.openingCash;
+  d.isolated=d.shifts.reduce((n,x)=>n+tpCents(x.isolated),0);
+  d.lines.sort((a,b)=>a.id.localeCompare(b.id));
+  d.signature=JSON.stringify([d.open,d.lines,d.shifts.map(x=>[x.id,x.openingCash,x.closingCash,x.isolated,x.closedAt])]);
+ }
+ return days;
+}
+function reconcileCount(d,modes,opening,actual,isolated){
+ let income=0,out=0,unknown=0,outsideIn=0,outsideOut=0;
+ for(const x of d.lines){
+  const mode=x.mode||modes[x.id];
+  if(mode==='cash'){if(x.amount>0)income+=x.amount;else out-=x.amount}
+  else if(mode==='outside'){if(x.amount>0)outsideIn+=x.amount;else outsideOut-=x.amount}
+  else unknown++;
+ }
+ const expected=opening+income-out-isolated;
+ return {opening,actual,isolated,income,out,expected,unknown,outsideIn,outsideOut,diff:actual-expected,modes,signature:d.signature};
+}
+async function reconcilePage(period=emciaLocalDay()){
+ const root=$('#reconcile');
+ if(!emciaCanViewManagement()){root.replaceChildren();return}
+ const todayLocal=emciaLocalDay(),m=period.slice(0,7),monthly=period.length===7,fmt=n=>money(n/100);
+ const token=root.dataset.load=uid();
+ root.innerHTML='<div class="card">تحميل سجل المطابقة…</div>';
+ let logs;
+ try{logs=await window.EMCIA_CLOUD_SYNC.closing(period,'read',{},0)}catch(e){
+ if(root.dataset.load===token)root.innerHTML='<div class="card">'+esc(e.message)+' <button onclick="show(\'reconcile\')">إعادة المحاولة</button></div>';return}
+ if(root.dataset.load!==token||!emciaCanViewManagement())return;
+ const latest=k=>logs.find(x=>x.period===k),current=latest(period),closed=current?.action==='close',monthClosed=latest(m)?.action==='close';
+ const days=reconcileData(m),dates=Object.keys(days).sort(),valid=k=>latest(k)?.action==='close'&&latest(k).info.signature===days[k]?.signature;
+ const last=logs.find(x=>x.period===period&&x.action!=='reopen')?.info||{};
+ const table=(headers,rows)=>'<div style="overflow:auto"><table><thead><tr>'+headers.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
+ const metrics=list=>'<div class="rc-flex">'+list.map(([label,value],i)=>'<div style="background:'+['#174776','#096651','#863c30','#544486','#126471'][i%5]+';color:white;border-radius:10px;padding:12px;text-align:center">'+label+'<br><bdi style="font-size:1.2em;font-weight:bold">'+value+'</bdi></div>').join('')+'</div>';
+ const checks=['مراجعة التواصيل','مطابقة الصندوق والمناوبات','تدقيق المصاريف والمداخيل الأخرى','مراجعة أجور المستخدمين','مراجعة مستحقات الأساتذة وتسبيقاتهم','مراجعة الأداءات المسبقة والترحيلات','التحقق من المتأخرات والاستثناءات','مطابقة التقارير المالية'];
+ let html=`<style>#reconcile .rc-flex{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(155px,100%),1fr));gap:9px;align-items:end;margin:12px 0}#reconcile td,#reconcile th{white-space:nowrap;width:auto}#reconcile select{min-width:120px}#reconcile input[type=checkbox]{width:20px;height:20px;vertical-align:middle}#reconcile button:disabled{opacity:.5}#reconcile .rc-warn{border-inline-start:4px solid #e28725;padding:10px;background:#e287251a}</style>
+ <div class="card"><h3>المطابقة والإقفال</h3><div class="rc-flex"><label>المطابقة اليومية<input type="date" max="${todayLocal}" value="${monthly?'':period}" id="rcDay"></label><label>الإقفال الشهري<input type="month" max="${todayLocal.slice(0,7)}" value="${m}" id="closeMonth"></label><button id="closeMonthly">عرض الشهر</button></div></div>
+ <div class="card"><h3>${monthly?'حساب الشهر':'صندوق اليوم'} · ${period} — ${closed?'معتمد':current?.action==='draft'?'مسودة':'مفتوح'}</h3>`;
+ let read,blockers=[],changed=false;
+ if(monthly){
+  const reviews=emciaReviewRows().filter(x=>x.p.date?.startsWith(m+'-'));
+  const pending=reviews.filter(x=>emciaReviewState(x)!=='confirmed');
+  const dup=emciaPotentialDuplicatePayments().filter(x=>x.rows[0].date.startsWith(m+'-'));
+  const remaining=dates.filter(k=>!valid(k));
+  const obligations=emciaObligationRows(todayLocal,m).filter(x=>!['paid','none'].includes(x.status));
+  const sum=k=>dates.reduce((n,date)=>n+(valid(date)?latest(date).info[k]||0:0),0);
+  const signature=JSON.stringify([dates.map(k=>[k,latest(k)?.seq]),reviews.map(x=>[x.fingerprint,emciaReviewState(x)]).sort(),obligations.map(x=>[x.rule.id,x.remaining]),db.sv.filter(x=>x.month===m).map(x=>[x.id,x.a])]);
+  changed=closed&&(signature!==last.signature||!!remaining.length||!!dup.length);
+  html+=metrics([['أيام النشاط',dates.length],['أيام تحتاج مطابقة',remaining.length],['تواصيل للمراجعة',pending.length],['تكرار محتمل',dup.length]])+'<h4>حركة النقد في الأيام المطابقة فقط</h4>'+metrics([['المقبوضات',fmt(sum('income'))],['المدفوعات',fmt(sum('out'))],['المعزول',fmt(sum('isolated'))],['صافي الحركة قبل العزل',fmt(sum('income')-sum('out'))]]);
+  html+=table(['اليوم','الحالة','النظري','الفعلي','الفرق'],dates.map(k=>{
+   const x=latest(k),v=x?.info;
+   return ['<button data-day="'+k+'">'+k+'</button>',valid(k)?'مطابق':x?.action==='close'?'تغيّرت البيانات':x?.action==='draft'?'مسودة':'مفتوح',...['expected','actual','diff'].map(f=>v?.[f]!=null?fmt(v[f]):'—')];
+  }));
+  if(m>=todayLocal.slice(0,7))blockers.push('الإقفال متاح بعد انتهاء الشهر.');
+  if(!dates.length)blockers.push('لا توجد عمليات مؤرخة لهذا الشهر.');
+  if(remaining.length)blockers.push('أكمل مطابقة أيام النشاط من الجدول.');
+  if(pending.length||dup.length)blockers.push('راجع التواصيل غير المؤكدة والتكرارات المحتملة.');
+  if(pending.length)html+='<p>تواصيل تنتظر المراجعة · '+pending.slice(0,15).map(x=>esc(x.p.receiptNo||'—')).join('، ')+'</p><button onclick="window.emciaReviewMonth=\''+m+'\';show(\'receiptreview\')">مراجعة التواصيل</button>';
+  if(dup.length)html+='<p class="rc-warn">اشتباه في التكرار · '+dup.map(x=>x.rows.map(p=>esc(p.receiptNo)).join(' / ')).join('، ')+'</p>';
+  if(obligations.length)html+='<p class="rc-warn">التزامات تنتظر التسوية · '+obligations.map(x=>esc(emciaObligationDisplay(x))).join('، ')+'</p>';
+  if(obligations.length)blockers.push('راجع الالتزامات في ضبط المواعيد الشهرية قبل الاعتماد.');
+  html+='<h4>قائمة التحقق الشهرية</h4>'+checks.map((v,i)=>'<label style="display:block;margin:10px"><input class="rcCheck" type="checkbox" '+(closed?'checked disabled':'')+'> '+v+'</label>').join('');
+  read=()=>({signature,days:dates,checks:[...root.querySelectorAll('.rcCheck')].map(x=>x.checked),income:sum('income'),out:sum('out'),isolated:sum('isolated')});
+ }else{
+  const d=days[period]||{lines:[],shifts:[],isolated:0},same=last.signature===d.signature;
+  changed=closed&&!same;
+  if(!days[period])blockers.push('لا توجد حركة أو مناوبة أو افتتاح مسجل لهذا اليوم.');
+  if(d.shifts.some(x=>!x.closedAt))blockers.push('أغلق المناوبات المفتوحة أولاً.');
+  if(d.shifts.length)html+=table(['المناوبة','الافتتاح','عند الإغلاق','المعزول','فرق المناوبة'],d.shifts.map(x=>[shiftLabel(x.type),money(x.openingCash),x.closedAt?money(x.closingCash):'مفتوحة',money(x.isolated||0),money(x.closingDiff||0)]));
+  html+='<p>أدخل النقد الموجود بعد عزل مبالغ المناوبات. المبلغ النظري يساوي الافتتاح مضافاً إليه المقبوضات، بعد خصم المدفوعات والمبالغ المعزولة. يُحتسب الإرجاع يوم تسجيل التسوية.</p>';
+  const field=(id,title,value,locked)=>'<label>'+title+'<input type="number" id="'+id+'" min="0" step="0.01" '+(closed||locked?'readonly':'')+' value="'+esc(value??'')+'"></label>';
+  html+='<div class="rc-flex">'+field('rcOpening','رصيد الافتتاح',d.open??(same&&last.opening!=null?last.opening/100:''),d.open!=null)+field('rcIsolated','المعزول بالمناوبات',d.isolated/100,true)+field('rcActual','النقد الفعلي بعد العزل',last.actual!=null?last.actual/100:'')+'</div><div id="rcTotals"></div>';
+  html+=table(['العملية','المُدخل','داخل','خارج','طريقة الاحتساب'],d.lines.map((x,i)=>[esc(x.title),esc(x.actor||'—'),x.amount>0?fmt(x.amount):'—',x.amount<0?fmt(-x.amount):'—',x.mode==='cash'?'نقداً':x.mode==='outside'?esc(x.method==='bank'?'تحويل بنكي':paymentMethodLabel(x.method)):'<select aria-label="مصدر العملية" data-line="'+i+'" '+(closed?'disabled':'')+'><option value="">حدّد المصدر</option><option value="cash">الصندوق</option><option value="outside">خارج الصندوق</option></select>']));
+  read=()=>{
+   const modes={};root.querySelectorAll('[data-line]').forEach(el=>modes[d.lines[el.dataset.line].id]=el.value);
+   return reconcileCount(d,modes,tpCents($('#rcOpening').value),tpCents($('#rcActual').value),d.isolated);
+  };
+ }
+ if(changed)html+='<p class="rc-warn">تغيّرت البيانات بعد الاعتماد. أعد فتح الفترة لمراجعتها.</p>';
+ if(!closed&&blockers.length)html+='<p class="rc-warn">'+blockers.join(' ')+'</p>';
+ const locked=!monthly&&monthClosed;
+ if(locked)html+='<p>الشهر معتمد. يلزم إعادة فتحه قبل تعديل المطابقة.</p>';
+ if(!closed&&!locked)html+='<label>ملاحظات المطابقة<textarea id="rcNote" maxlength="1000">'+esc(current?.action==='draft'?last.note:'')+'</textarea></label><div class="rc-flex">'+(!monthly&&dates.includes(period)?'<button data-act="draft" class="secondary">حفظ مسودة</button>':'')+'<button data-act="close">اعتماد الحساب '+(monthly?'الشهري':'اليومي')+'</button></div>';
+ if(closed&&!locked&&(!monthly||emciaRole()==='director'))html+='<button data-act="reopen">إعادة الفتح</button>';
+ html+='<p id="rcMsg" role="status"></p></div><div class="card"><h3>سجل المطابقة</h3>'+logs.filter(x=>x.period===period).map(x=>'<p>'+esc(new Date(x.at_time).toLocaleString('fr-MA',{timeZone:'Africa/Casablanca'}))+' · '+esc(x.label)+' · '+({close:'اعتماد',draft:'مسودة',reopen:'إعادة فتح'})[x.action]+(x.info.actual!=null?' · النظري '+fmt(x.info.expected)+' · الفعلي '+fmt(x.info.actual)+' · الفرق '+fmt(x.info.diff):'')+' · '+esc(x.info.note)+'</p>').join('')+'</div>';
+ root.innerHTML=html;
+ $('#rcDay').onchange=e=>{if(emciaValidDate(e.target.value)&&e.target.value<=todayLocal)reconcilePage(e.target.value)};
+ $('#closeMonthly').onclick=()=>{const v=$('#closeMonth').value;if(v&&v<=todayLocal.slice(0,7))reconcilePage(v)};
+ root.querySelectorAll('[data-day]').forEach(b=>b.onclick=()=>reconcilePage(b.dataset.day));
+ if(!monthly&&last.signature===days[period]?.signature)root.querySelectorAll('[data-line]').forEach(el=>el.value=last.modes?.[days[period].lines[el.dataset.line].id]||'');
+ function update(){
+  const v=read(),approve=root.querySelector('[data-act="close"]');
+  let reason='';
+  if(!monthly){
+   const invalid=['rcOpening','rcActual'].some(k=>!$('#'+k).value||!$('#'+k).validity.valid);
+   reason=invalid?'أدخل الافتتاح والرصيد الفعلي.':v.unknown?'حدّد مصدر كل عملية.':v.diff?'سوّ الفرق قبل الاعتماد.':'';
+   $('#rcTotals').innerHTML=metrics([['المقبوضات النقدية',fmt(v.income)],['المدفوعات النقدية',fmt(v.out)],['النظري',v.unknown||!$('#rcOpening').value?'—':fmt(v.expected)],['الفرق',invalid||v.unknown?'—':fmt(v.diff)]])+'<p>خارج الصندوق · مداخيل '+fmt(v.outsideIn)+' · مصاريف '+fmt(v.outsideOut)+'</p>';
+  }else if(!v.checks.every(Boolean))reason='أكمل قائمة التحقق.';
+  if(approve){approve.disabled=!!(blockers.length||reason);$('#rcMsg').textContent=reason}
+ }
+ root.oninput=update;root.onchange=update;update();
+ let sending=false;
+ root.querySelectorAll('[data-act]').forEach(b=>b.onclick=async()=>{
+  if(sending||b.disabled)return;
+  const action=b.dataset.act,info=action==='reopen'?{}:read();
+  info.note=(action==='reopen'?prompt('سبب إعادة فتح '+period):$('#rcNote').value)?.trim()||'';
+  if(action==='reopen'&&!info.note)return;
+  if(action==='draft'&&(!$('#rcActual').value||!$('#rcOpening').value||!$('#rcActual').validity.valid||!$('#rcOpening').validity.valid))return alert('أدخل المبالغ الفعلية قبل حفظ المسودة.');
+  if(action==='close'&&!confirm('اعتماد حساب '+period+'؟ أي تغيير لاحق في الحركة يتطلب مراجعة المطابقة.'))return;
+  sending=true;b.disabled=true;
+  try{await window.EMCIA_CLOUD_SYNC.closing(period,action,info,logs[0]?.seq||0);if(root.dataset.load===token)await reconcilePage(period)}
+  catch(e){sending=false;b.disabled=false;alert(e.message)}
+ });
+}
 function deskActor(){
  const role=window.EMCIA_CURRENT_ROLE;
  return {role,actor:window.EMCIA_I18N?.accountDisplayName||''};
@@ -1811,7 +1942,7 @@ function certification(){
  refresh();
 }
 
-function render(page){({accountdesk:accountingDesk,home:home,subjects:subjects,teachers:teachers,students:students,waiting:waiting,groups:groups,enroll:enroll,payments:payments,advances:advances,cashbox:cashbox,shifts:shifts,adjustments:adjustments,teacherpay:teacherpay,expenses:expenses,budget:budget,reportcenter:reportcenter,teacherfile:teacherfile,studentfile:studentfile,daily:daily,alerts:emciaAdministrativeAlerts,schedule:schedule,attendance:attendance,teacheratt:teacheratt,arrears:arrears,analysis:analysis,reports:reports,exports:exports,backup:backup,certification:certification}[page]||home)();applyLang()}
+function render(page){({reconcile:reconcilePage,accountdesk:accountingDesk,home:home,subjects:subjects,teachers:teachers,students:students,waiting:waiting,groups:groups,enroll:enroll,payments:payments,advances:advances,cashbox:cashbox,shifts:shifts,adjustments:adjustments,teacherpay:teacherpay,expenses:expenses,budget:budget,reportcenter:reportcenter,teacherfile:teacherfile,studentfile:studentfile,daily:daily,alerts:emciaAdministrativeAlerts,schedule:schedule,attendance:attendance,teacheratt:teacheratt,arrears:arrears,analysis:analysis,reports:reports,exports:exports,backup:backup,certification:certification}[page]||home)();applyLang()}
 function monthShift(m,n){let [y,mo]=m.split("-").map(Number),d=new Date(y,mo-1+n,1);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")}
 function activeEnrollmentsForMonth(m){return db.e.filter(e=>emciaEnrollmentMonth(e,m))}
 function dashboardStats(m){
@@ -6737,6 +6868,11 @@ window.EMCIA_CANCEL_DUPLICATE=async function(collection,paymentId,reason){
  return result;
 };
 window.EMCIA_CLOUD_SYNC={
+ async closing(p_period,p_action,p_info,p_seq){
+  if(!canFinance()||!token)throw Error('يلزم حساب المدير أو المحاسبة.');
+  if(p_action!=='read'&&(blocked||saving||dirty||cashPending))throw Error('تحقق من المزامنة قبل الاعتماد.');
+  return request(api+'/rest/v1/rpc/emcia_close_v1',{method:'POST',headers:headers(),body:JSON.stringify({p_period,p_action,p_info,p_seq,p_op:opRevision,p_fin:finRevision})});
+ },
  async writeAdvance(action,row){
   if(!token||blocked||saving||dirty||cashPending)throw Error('انتظر اكتمال المزامنة ثم أعد المحاولة.');
   saving=true;
