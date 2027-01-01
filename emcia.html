@@ -5,7 +5,7 @@
 <title>EMCIA Gestion</title>
 <script src="./emcia-translations.js"></script>
 <script src="./emcia-i18n.js"></script>
-<meta name="emcia-release" content="2027.01.01.01">
+<meta name="emcia-release" content="2027.01.01.02">
 <meta name="application-name" content="EMCIA Gestion">
 <meta name="apple-mobile-web-app-title" content="EMCIA Gestion">
 <meta name="theme-color" content="#102a43">
@@ -858,7 +858,7 @@ main .page:not(#workspace):not(#home) textarea:focus-visible{outline:2px solid #
 <summary id="emcia-sync-indicator" data-sync-state="pending" aria-label="حالة الاتصال والمزامنة"><span aria-hidden="true"></span></summary>
 <div id="emcia-cloud-detail" aria-hidden="true"></div>
 </details>
-<button type="button" data-emcia-untranslated id="emcia-release" dir="ltr">2027.01.01.01</button>
+<button type="button" data-emcia-untranslated id="emcia-release" dir="ltr">2027.01.01.02</button>
 <span id="emcia-cloud-status" class="emcia-visually-hidden" role="status" aria-live="polite"></span>
 </div>
 </header>
@@ -889,7 +889,7 @@ main .page:not(#workspace):not(#home) textarea:focus-visible{outline:2px solid #
 <section id="attendance" class="page"></section>
 <section id="teacheratt" class="page"></section>
 <section id="arrears" class="page"></section>
-<section id="analysis" class="page"></section><section id="receiptreview" class="page"></section><section id="financeoperations" class="page"></section>
+<section id="analysis" class="page"></section><section id="receiptreview" class="page"></section><section id="financeoperations" class="page"></section><section id="accountdesk" class="page"></section>
 <section id="reports" class="page"></section>
 <section id="exports" class="page"></section>
 <section id="backup" class="page"></section>
@@ -1084,7 +1084,7 @@ const NAV_GROUPS=[
  ["academic","الإدارة",[["teachers","إضافة أستاذ"],["students","تسجيل متعلم"],["groups","إضافة فوج"],["enroll","إضافة متعلم لفوج"],["waiting","لوائح الانتظار"]]],
  ["dailycat","التدبير اليومي",[["daily","التشغيل اليومي"],["alerts","التنبيهات"],["schedule","استعمال الزمن"],["attendance","الحضور والغياب"],["teacheratt","غياب الأساتذة والتعويضات"]]],
  ["finance","المالية",[["payments","الأداءات"],["advances","التسبيقات"],["cashbox","الصندوق"],["shifts","المناوبات"],["adjustments","التسوية الاستثنائية"],["teacherpay","تسوية مستحقات الأساتذة"],["expenses","المداخيل والمصاريف"],["arrears","متابعة المتأخرات"]]],
- ["managementfinance","المحاسبة والتدبير",[["financeoperations","شاشة المتابعة"],["receiptreview","مراجعة التواصيل"],["analysis","التحليل المالي"]]],
+ ["managementfinance","المحاسبة والتدبير",[["financeoperations","شاشة المتابعة"],["accountdesk","مكتب المحاسبة"],["receiptreview","مراجعة التواصيل"],["analysis","التحليل المالي"]]],
  ["filescat","الملفات والمتابعة",[["studentfile","ملف المتعلم"],["teacherfile","ملف الأستاذ"]]],
  ["reportcat","التقارير والأرشفة",[["reportcenter","التقارير"],["backup","النسخ الاحتياطي"]]],
  ["certcat","الإشهاد والشواهد",[["certification","إعداد الشواهد"]]]
@@ -1099,8 +1099,8 @@ function nav(){
  if(active==="home"){document.body.classList.add("reception-mode");$("#nav").innerHTML="";return}
  document.body.classList.remove("reception-mode");
  let raw=NAV_GROUPS.find(x=>x[0]===navCategory);
- let g=raw&&!(emciaIsSecretary()&&raw[0]==="managementfinance")?[raw[0],raw[1],raw[2].filter(i=>emciaCanOpenPage(i[0]))]:null;
- let main=`<div class="main-nav">${NAV_GROUPS.filter(x=>!(emciaIsSecretary()&&x[0]==="managementfinance")).map(x=>`<button class="${g&&x[0]===g[0]?"active-cat":""}" onclick="selectNavCategory('${x[0]}')">${x[1]}</button>`).join("")}</div>`;
+ let g=raw?[raw[0],raw[1],raw[2].filter(i=>emciaCanOpenPage(i[0]))]:null;
+ let main=`<div class="main-nav">${NAV_GROUPS.map(x=>`<button class="${g&&x[0]===g[0]?"active-cat":""}" onclick="selectNavCategory('${x[0]}')">${x[1]}</button>`).join("")}</div>`;
  let sub=g?`<div class="subnav-wrap"><div class="subnav-title">${g[1]}</div><div class="subnav">${g[2].map(i=>`<button class="${active===i[0]?"active-sub":""}" onclick="show('${i[0]}')">${i[1]}</button>`).join("")}</div></div>`:`<div class="subnav-wrap"></div>`;
  $("#nav").innerHTML=main+sub;
  applyLang();
@@ -1109,7 +1109,7 @@ function selectNavCategory(id){
  navCategory=id;window.navCategory=id;
  let g=NAV_GROUPS.find(x=>x[0]===id);
  document.body.classList.remove("mobile-menu-open");
- if(g&&!(emciaIsSecretary()&&id==="managementfinance")&&g[2]&&g[2].length){let first=g[2].find(i=>emciaCanOpenPage(i[0]));if(first)show(first[0]);else nav()}else nav()
+ if(g&&g[2]&&g[2].length){let first=g[2].find(i=>emciaCanOpenPage(i[0]));if(first)show(first[0]);else nav()}else nav()
 }
 function toggleMobileNav(){
  if(window.matchMedia("(max-width:650px)").matches){
@@ -1136,6 +1136,79 @@ function enterApp(){
  applyLang();
 }
 
+function deskActor(){
+ const role=window.EMCIA_CURRENT_ROLE;
+ return {role,actor:window.EMCIA_I18N?.accountDisplayName||''};
+}
+function deskWho(entry){
+ const title=({secretary_morning:'الكاتبة الصباحية',secretary_evening:'الكاتبة المسائية',director:'المدير',accountant:'المحاسبة'})[entry?.role];
+ return [entry?.actor,title].filter(Boolean).join(' · ')||'غير موثّق';
+}
+function deskLog(p,old){
+ const fields={receiptNo:'رقم التوصيل',date:'تاريخ الأداء',a:'المبلغ',method:'الطريقة',paymentRef:'المرجع',allocMonth:'شهر الاستحقاق',allocations:'التوزيع',receiptDueDates:'تاريخ الاستحقاق',note:'الملاحظة',paymentTiming:'توقيت الأداء'};
+ const value=(o,k)=>k==='allocations'?(o[k]||[]).map(v=>v.month+' '+v.amount).join(' / '):k==='receiptDueDates'?Object.entries(o[k]||{}).map(v=>v.join(' ')).join(' / ') : String(o[k]??'');
+ const changes=Object.keys(fields).filter(k=>value(old,k)!==value(p,k)).map(k=>fields[k]+' من '+(value(old,k)||'—')+' إلى '+(value(p,k)||'—'));
+ if(changes.length)(p.deskHistory??=[]).push({...deskActor(),at:new Date().toISOString(),changes});
+}
+function accountingDesk(){
+ const root=$('#accountdesk');
+ if(!emciaCanViewManagement()&&!emciaIsSecretary()){root.replaceChildren();return}
+ const E=esc, normalize=v=>String(v??'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f\u064b-\u065fـ]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/[٠-٩]/g,d=>d.charCodeAt(0)-1632).trim();
+ const time=v=>v&&Number.isFinite(Date.parse(v))?new Date(v).toLocaleString('fr-MA',{timeZone:'Africa/Casablanca'}):'—';
+ const states={pending:'لم يراجع',confirmed:'مؤكد',returned:'طلب تصحيح',corrected:'تم التصحيح',resubmitted:'بانتظار إعادة المراجعة',changed:'عُدّل بعد المراجعة'};
+ const table=(heads,rows)=>rows.length?'<div style="overflow:auto"><table><thead><tr>'+heads.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+rows.map(c=>'<tr>'+c.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>':'<p class="muted">لا توجد بيانات مطابقة.</p>';
+ const button=(i,label)=>'<button type="button" data-open="'+i+'">'+E(label)+'</button>';
+ const records=emciaReviewRows().sort((a,b)=>String(b.p.date).localeCompare(String(a.p.date))||String(b.p.createdAt).localeCompare(String(a.p.createdAt)));
+ const people=db.s.map(s=>({s})),byStudent=new Map(people.map(o=>[o.s.id,o]));
+ const all=records.concat(people);
+ all.forEach((r,i)=>{
+  r.index=i;const p=r.p||{},s=r.s||byStudent.get(p.sid||by(db.e,p.enrollmentId||p.eid)?.sid)?.s||{};
+  r.s=s;r.status=r.p?emciaReviewState(r):'';
+  const g=by(db.g,p.gid),t=by(db.t,r.teacher);
+  r.search=normalize([s.n,s.nAr,s.nFr,s.ph,s.parent,s.tel,g?.n,g?.nFr,t?.n,t?.nFr,t?.nAr,p.receiptNo,p.paymentRef,p.date,r.dates?.due,r.amount,r.p?deskWho(p.deskCreator):'',...(r.allocations||[]).map(x=>x.month)].join(' '));
+ });
+ root.innerHTML=`<style>#accountdesk .deskbar{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(155px,100%),1fr));gap:9px;align-items:end}#accountdesk .deskbar label{display:grid;gap:5px}#accountdesk td,#accountdesk th{white-space:nowrap;width:auto}#accountdesk button{width:auto}#accountdesk .deskstat{padding:12px;border-radius:10px;background:#164671;color:white;text-align:center}#accountdesk .deskstat b{display:block;font-size:1.15rem;color:white}#accountdesk .deskfacts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:10px}#accountdesk .deskfacts div{border-bottom:1px solid #8498aa55;padding:8px;overflow-wrap:anywhere}</style>
+ <div class="card"><h3>مكتب المحاسبة</h3><p class="muted">للاطلاع فقط · ابحث في جميع الشهور أو حدّد تاريخ الأداء. اضغط على التوصيل لعرض حساب المتعلم.</p>
+ <label>البحث عن توصيل أو متعلم<input type="search" id="deskQ" placeholder="رقم التوصيل، الاسم، الهاتف، الفوج، الأستاذ، المبلغ أو اسم المُدخل"></label>
+ <div class="deskbar"><label>تاريخ الأداء<input type="date" id="deskDate"></label><label>المراجعة<select id="deskState"><option value="">جميع الحالات</option>${Object.entries(states).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('')}</select></label><button type="button" id="deskReset">مسح البحث</button></div></div><div id="deskDetail"></div><div class="card" id="deskResults"></div>`;
+ const q=$('#deskQ'),day=$('#deskDate'),state=$('#deskState'),detail=$('#deskDetail'),results=$('#deskResults');
+ const row=r=>[button(r.index,r.p.receiptNo||'عرض'),E(objName(r.s)),E(name(db.g,r.p.gid)),E(r.p.date),money(r.amount),E(deskWho(r.p.deskCreator)),states[r.status]];
+ const heads=['التوصيل','المتعلم','الفوج','تاريخ الأداء','الصافي','أدخله','المراجعة'];
+ let limit=25;
+ function search(reset=true){
+  if(reset){detail.replaceChildren();limit=25}
+  const words=normalize(q.value).split(/\s+/).filter(Boolean);
+  const matches=r=>words.every(w=>r.search.includes(w)||(/^\d+[,.]\d+$/.test(w)&&r.amount===Number(w.replace(',','.'))));
+  const list=records.filter(r=>(!day.value||day.value===r.p.date)&&(!state.value||state.value===r.status)&&matches(r));
+  const ids=new Set(list.map(r=>r.s.id));
+  const others=words.length&&!day.value&&!state.value?people.filter(r=>!ids.has(r.s.id)&&matches(r)):[];
+  results.innerHTML='<h3>التواصيل المطابقة ('+list.length+')</h3>'+table(heads,list.slice(0,limit).map(row))+(others.length?'<h4>حسابات متعلمين بدون توصيل مطابق</h4>'+others.slice(0,limit).map(r=>button(r.index,objName(r.s)+' · '+(r.s.ph||'—'))).join(' '):'')+(Math.max(list.length,others.length)>limit?'<button data-more>عرض المزيد</button>':'');
+ }
+ function openRecord(r){
+  const {p,s}=r;
+  let html='<div class="card"><button data-close>إغلاق التفاصيل</button>';
+  if(p){
+   const facts=[['المتعلم',objName(s)],['الفوج',name(db.g,p.gid)],['الأستاذ',name(db.t,r.teacher)],['المبلغ الأصلي',money(p.a)],['الصافي',money(r.amount)],['طريقة الأداء',p.method?paymentMethodLabel(p.method):'—'],['المرجع',p.paymentRef],['تاريخ الأداء',p.date],['تاريخ التسجيل',r.dates.registration],['تاريخ الاستحقاق',r.dates.due],['نوع الأداء',r.types.join(' · ')],['توزيع الأداء',r.allocations.map(a=>a.month+' · '+money(a.amount)).join(' / ')],['أدخله',deskWho(p.deskCreator)],['وقت الإدخال',time(p.createdAt)],['المراجعة',states[r.status]],['ملاحظات',p.note]];
+   html+='<h3>التوصيل '+E(p.receiptNo||'—')+'</h3><div class="deskfacts">'+facts.map(([k,v])=>'<div><strong>'+k+'</strong><br><bdi>'+E(v||'—')+'</bdi></div>').join('')+'</div>';
+   const events=[...(p.deskHistory||[]),...(db.receiptReviews?.[r.kind+':'+p.id]?.history||[])].sort((a,b)=>String(b.at).localeCompare(String(a.at)));
+   html+='<h4>سجل التعديلات والمراجعات</h4>'+(events.map(v=>'<p>'+E(time(v.at))+' · '+E(deskWho(v))+' · '+E(v.changes?.join('، ')||[v.action,v.note].filter(Boolean).join(' — '))+'</p>').join('')||'<p>لا توجد عمليات موثّقة لهذا التوصيل.</p>');
+  }
+  if(s.id){
+   const accounts=emciaAccountRows('',{sid:s.id,arrearsAsOf:today()}),tot=emciaAccountTotals(accounts);
+   html+='<h3>حساب '+E(objName(s))+'</h3><p>الهاتف '+E(s.ph||'—')+' · ولي الأمر '+E(s.parent||'—')+' · '+E(s.level||'')+'</p><div class="deskbar">'+[['المستحق',tot.due],['المؤدى للاستحقاقات',tot.paid],['الباقي',tot.debt],['الرصيد الدائن',tot.credit]].map(([k,v],i)=>'<div class="deskstat" style="background:'+['#164671','#096450','#923826','#534580'][i]+'">'+k+'<b>'+money(v)+'</b></div>').join('')+'</div>';
+   html+='<h4>الاستحقاقات حتى '+E(today())+'</h4>'+table(['الشهر','الفوج','النظام','المستحق','المؤدى','الباقي'],accounts.flatMap(a=>a.details.map(d=>[E(d.mm),E(name(db.g,a.gid)),emciaAccountMode(a.mode),money(d.due),money(d.paid),money(d.rem)])));
+   html+='<h4>جميع تواصيل المتعلم</h4>'+table(heads,records.filter(x=>x.s.id===s.id).map(row))+'<button data-file>فتح ملف المتعلم</button>';
+  }
+  detail.innerHTML=html+'</div>';detail.querySelector('[data-close]').onclick=()=>detail.replaceChildren();
+  if(s.id)detail.querySelector('[data-file]').onclick=()=>{window.sfSid=s.id;window.sfQuery=window.sfGroup='';selectNavCategoryForFile()};
+  detail.scrollIntoView({block:'start'});
+ }
+ function selectNavCategoryForFile(){navCategory=window.navCategory=NAV_GROUPS.find(g=>g[2].some(i=>i[0]==='studentfile'))[0];show('studentfile')}
+ q.oninput=day.onchange=state.onchange=()=>search();
+ $('#deskReset').onclick=()=>{q.value=day.value=state.value='';search();q.focus()};
+ root.onclick=e=>{const b=e.target.closest('button');if(b?.hasAttribute('data-open'))openRecord(all[+b.dataset.open]);if(b?.hasAttribute('data-more')){limit+=25;search(false)}};
+ search();
+}
 function emciaReviewEsc(v){return esc(v==null?"":String(v))}
 function emciaReceiptDates(p,kind,allocations){
  const linked=by(db.e,p.enrollmentId||p.eid),sid=p.sid||linked?.sid,gid=p.gid||linked?.gid;
@@ -1738,7 +1811,7 @@ function certification(){
  refresh();
 }
 
-function render(page){({home:home,subjects:subjects,teachers:teachers,students:students,waiting:waiting,groups:groups,enroll:enroll,payments:payments,advances:advances,cashbox:cashbox,shifts:shifts,adjustments:adjustments,teacherpay:teacherpay,expenses:expenses,budget:budget,reportcenter:reportcenter,teacherfile:teacherfile,studentfile:studentfile,daily:daily,alerts:emciaAdministrativeAlerts,schedule:schedule,attendance:attendance,teacheratt:teacheratt,arrears:arrears,analysis:analysis,reports:reports,exports:exports,backup:backup,certification:certification}[page]||home)();applyLang()}
+function render(page){({accountdesk:accountingDesk,home:home,subjects:subjects,teachers:teachers,students:students,waiting:waiting,groups:groups,enroll:enroll,payments:payments,advances:advances,cashbox:cashbox,shifts:shifts,adjustments:adjustments,teacherpay:teacherpay,expenses:expenses,budget:budget,reportcenter:reportcenter,teacherfile:teacherfile,studentfile:studentfile,daily:daily,alerts:emciaAdministrativeAlerts,schedule:schedule,attendance:attendance,teacheratt:teacheratt,arrears:arrears,analysis:analysis,reports:reports,exports:exports,backup:backup,certification:certification}[page]||home)();applyLang()}
 function monthShift(m,n){let [y,mo]=m.split("-").map(Number),d=new Date(y,mo-1+n,1);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")}
 function activeEnrollmentsForMonth(m){return db.e.filter(e=>emciaEnrollmentMonth(e,m))}
 function dashboardStats(m){
@@ -3310,7 +3383,7 @@ function emciaAddSessionPayment(){
  if(!receiptNo)return alert("أدخل رقم التوصيل");
  if([...db.p,...db.sp].some(p=>(p.receiptNo||"").trim()===receiptNo))return alert("رقم التوصيل مستعمل سابقاً");
  if(!confirm("تسجيل مبلغ مقبوض فعلياً قدره "+money(a)+" في سجل دفعات الحصص المستقل؟"))return;
- db.sp.push({id:uid(),sid,gid,enrollmentId:e.id,a,date,receiptNo,paymentTiming,method:$("#spmethod").value,note:$("#spnote").value,createdAt:new Date().toISOString()});
+ db.sp.push({deskCreator:deskActor(),id:uid(),sid,gid,enrollmentId:e.id,a,date,receiptNo,paymentTiming,method:$("#spmethod").value,note:$("#spnote").value,createdAt:new Date().toISOString()});
  save();payments();$("#ps").value=sid;emciaSessionPaymentSelection();emciaRefreshUnifiedPaymentHistory("session");
 }
 function emciaChangePaymentMode(mode){
@@ -3382,7 +3455,7 @@ function emciaEditSessionPayment(id){
  if(!["instant","advance","later"].includes(timing))return alert("نوع الدفعة غير صحيح");
  const note=prompt("ملاحظة",p.note||"");if(note===null)return;
  if(!confirm("تأكيد تعديل دفعة الحصص؟"))return;
- Object.assign(p,{a,date,receiptNo,method,paymentTiming:timing,note,updatedAt:new Date().toISOString()});
+ const deskOld={...p}; Object.assign(p,{a,date,receiptNo,method,paymentTiming:timing,note,updatedAt:new Date().toISOString()});deskLog(p,deskOld);
  save();payments();emciaRefreshUnifiedPaymentHistory("session");
 }
 function emciaDeleteSessionPayment(id){
@@ -3508,7 +3581,7 @@ function addPayment(){
  }
  let currentAmount=type==="composite"?(allocations.find(x=>x.month===am)?.amount||0):a;
  let sp=paymentSplit(sid,gid,currentAmount,am);
- db.p.push({...(Object.keys(receiptDueDates).length?{receiptDueDates}:{}),id:uid(),sid,gid,enrollmentId:en.id,settlementId:type==="settlement"?en.monthlySettlements.find(x=>x.month===am)?.id:null,a,d:type==="composite"?0:sp.teacher,e:type==="composite"?0:sp.emcia,date:$("#pd").value||today(),receiptMonth:($("#pd").value||today()).slice(0,7),allocMonth:am,type,note:$("#pnote").value,receiptNo:receipt,method,paymentRef:ref,createdAt:new Date().toISOString(),allocations:allocations||null,discount:type==="composite"?0:sp.discount,discountTeacher:type==="composite"?0:sp.discountTeacher,discountEmcia:type==="composite"?0:sp.discountEmcia,dueAfterDiscount:type==="composite"?0:sp.due});
+ db.p.push({...(Object.keys(receiptDueDates).length?{receiptDueDates}:{}),deskCreator:deskActor(),id:uid(),sid,gid,enrollmentId:en.id,settlementId:type==="settlement"?en.monthlySettlements.find(x=>x.month===am)?.id:null,a,d:type==="composite"?0:sp.teacher,e:type==="composite"?0:sp.emcia,date:$("#pd").value||today(),receiptMonth:($("#pd").value||today()).slice(0,7),allocMonth:am,type,note:$("#pnote").value,receiptNo:receipt,method,paymentRef:ref,createdAt:new Date().toISOString(),allocations:allocations||null,discount:type==="composite"?0:sp.discount,discountTeacher:type==="composite"?0:sp.discountTeacher,discountEmcia:type==="composite"?0:sp.discountEmcia,dueAfterDiscount:type==="composite"?0:sp.due});
  save();payments()
 }
 function editPayment(id){
@@ -3581,11 +3654,11 @@ function editPayment(id){
  }
  if(Object.keys(overrides).length)p.receiptDueDates=overrides;else delete p.receiptDueDates;
  if(a===Number(p.a)&&am===p.allocMonth&&(!composite||allocations.every((v,i)=>v.month===parts[i].month&&v.amount===Number(parts[i].amount)))){
-  Object.assign(p,{receiptNo,method,paymentRef,date,receiptMonth:date.slice(0,7)});
+  Object.assign(p,{receiptNo,method,paymentRef,date,receiptMonth:date.slice(0,7)});deskLog(p,JSON.parse(snapshot));
   save();dialog.close();payments();return;
  }
  const split=composite?{teacher:0,emcia:0,discount:0,discountTeacher:0,discountEmcia:0,due:0}:paymentSplit(p.sid,p.gid,a,am);
- Object.assign(p,{receiptNo,method,paymentRef,allocations,a,date,receiptMonth:date.slice(0,7),allocMonth:am,d:split.teacher,e:split.emcia,discount:split.discount,discountTeacher:split.discountTeacher,discountEmcia:split.discountEmcia,dueAfterDiscount:split.due});save();dialog.close();payments();
+ Object.assign(p,{receiptNo,method,paymentRef,allocations,a,date,receiptMonth:date.slice(0,7),allocMonth:am,d:split.teacher,e:split.emcia,discount:split.discount,discountTeacher:split.discountTeacher,discountEmcia:split.discountEmcia,dueAfterDiscount:split.due});deskLog(p,JSON.parse(snapshot));save();dialog.close();payments();
  };
  dialog.showModal();
 }
