@@ -5,7 +5,7 @@
 <title>EMCIA Gestion</title>
 <script src="./emcia-translations.js"></script>
 <script src="./emcia-i18n.js"></script>
-<meta name="emcia-release" content="2027.01.02.11">
+<meta name="emcia-release" content="2027.01.02.12">
 <meta name="application-name" content="EMCIA Gestion">
 <meta name="apple-mobile-web-app-title" content="EMCIA Gestion">
 <meta name="theme-color" content="#102a43">
@@ -858,7 +858,7 @@ main .page:not(#workspace):not(#home) textarea:focus-visible{outline:2px solid #
 <summary id="emcia-sync-indicator" data-sync-state="pending" aria-label="حالة الاتصال والمزامنة"><span aria-hidden="true"></span></summary>
 <div id="emcia-cloud-detail" aria-hidden="true"></div>
 </details>
-<button type="button" data-emcia-untranslated id="emcia-release" dir="ltr">2027.01.02.11</button>
+<button type="button" data-emcia-untranslated id="emcia-release" dir="ltr">2027.01.02.12</button>
 <span id="emcia-cloud-status" class="emcia-visually-hidden" role="status" aria-live="polite"></span>
 </div>
 </header>
@@ -6532,7 +6532,7 @@ function emciaPreviousMonthFollowup(accounts,day){
  if(!rows.length)return '';
  const amount=n=>'<bdi dir="ltr">'+money(n/100)+'</bdi>';
  return '<h3>متابعة الكاتبة · واجبات '+month+' المتبقية</h3><p>تسجيلات نشطة تحتاج إلى مراجعة · '+rows.length+' · '+amount(rows.reduce((n,r)=>n+r.remaining,0))+'</p>'+
- '<p>راجعي التواصيل وتغيير الفوج مع الأستاذ، ثم تحققي من الاستمرار أو تاريخ التوقف أو وجود تأجيل متفق عليه وموعده. غياب سجل الحضور لا يثبت التوقف. لا تسجّلي تفاصيل شخصية حساسة.</p>'+
+ '<p>راجعي التواصيل وتغيير الفوج مع الأستاذ، ثم تحققي من الاستمرار أو تاريخ التوقف أو وجود تأجيل متفق عليه وموعده. غياب سجل الحضور لا يثبت التوقف.</p>'+
  '<div class="tablewrap"><table><thead><tr><th>المتعلم</th><th>الفوج</th><th>المتبقي</th><th>آخر حضور مسجل بالفوج</th></tr></thead><tbody>'+
  rows.sort((a,b)=>a.group.localeCompare(b.group)).map(r=>'<tr><td>'+esc(r.student)+'</td><td>'+esc(r.group)+'</td><td>'+amount(r.remaining)+'</td><td>'+esc(r.last||'غير مسجل')+'</td></tr>').join('')+'</tbody></table></div>';
 }
