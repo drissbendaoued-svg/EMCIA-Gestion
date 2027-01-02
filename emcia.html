@@ -5,7 +5,7 @@
 <title>EMCIA Gestion</title>
 <script src="./emcia-translations.js"></script>
 <script src="./emcia-i18n.js"></script>
-<meta name="emcia-release" content="2027.01.02.04">
+<meta name="emcia-release" content="2027.01.02.05">
 <meta name="application-name" content="EMCIA Gestion">
 <meta name="apple-mobile-web-app-title" content="EMCIA Gestion">
 <meta name="theme-color" content="#102a43">
@@ -858,7 +858,7 @@ main .page:not(#workspace):not(#home) textarea:focus-visible{outline:2px solid #
 <summary id="emcia-sync-indicator" data-sync-state="pending" aria-label="حالة الاتصال والمزامنة"><span aria-hidden="true"></span></summary>
 <div id="emcia-cloud-detail" aria-hidden="true"></div>
 </details>
-<button type="button" data-emcia-untranslated id="emcia-release" dir="ltr">2027.01.02.04</button>
+<button type="button" data-emcia-untranslated id="emcia-release" dir="ltr">2027.01.02.05</button>
 <span id="emcia-cloud-status" class="emcia-visually-hidden" role="status" aria-live="polite"></span>
 </div>
 </header>
@@ -1626,8 +1626,8 @@ function officeOpen(i){
  }
  if(i===1||i===3||i===6){
   const p=officePayroll(f);
-  html+='<h4>أجور شهر الاستحقاق · '+E(m)+'</h4>'+lines([['تكلفة الشهر',p.cost],['التسبيقات المخصومة',p.used],['التسويات المؤداة عن الشهر',p.paid],['المتبقي للأداء',p.due]])+
-  table(['الأستاذ','المستحق','التسبيق المخصوم','التسوية','تاريخ التسوية','المتبقي'],f.teachers.filter(r=>r.b.approved||r.paid||r.b.used).map(r=>[E(name(db.t,r.t.id)),F(c(r.b.approved)),F(c(r.b.used)),F(r.paid),E(teacherSettlement(r.t.id,m)?.date||'—'),F(r.due)]))+
+  html+='<h4>أجور شهر الاستحقاق · '+E(m)+'</h4>'+lines([['تكلفة الشهر',p.cost],['رصيد التقريب السابق',f.teachers.reduce((v,r)=>v+c(r.b.incoming),0)],['فرق التقريب المرحّل',f.teachers.reduce((v,r)=>v+c(r.b.outgoing),0)],['التسبيقات المخصومة',p.used],['التسويات المؤداة عن الشهر',p.paid],['المتبقي للأداء',p.due]])+
+  table(['الأستاذ','المستحق','الرصيد السابق','التسبيق المخصوم','التسوية','تاريخ التسوية','المرحّل','المتبقي'],f.teachers.filter(r=>r.b.incoming||r.b.approved||r.paid||r.b.used).map(r=>[E(name(db.t,r.t.id)),F(c(r.b.approved)),F(c(r.b.incoming)),F(c(r.b.used)),F(r.paid),E(teacherSettlement(r.t.id,m)?.date||'—'),F(c(r.b.outgoing)),F(r.due)]))+
   '<h4>حركة أجور الأساتذة في الصندوق · '+E(m)+'</h4>'+lines([['المدفوع فعلياً خلال الشهر',c(f.teacherPaid)]])+table(['تاريخ الصرف','الأستاذ','العملية','شهر الاستحقاق أو الخصم','المبلغ'],db.tp.filter(x=>!x.cancelledAt&&emciaValidDate(x.date)&&x.date.slice(0,7)===m&&+x.amount>0).map(x=>[E(x.date),E(name(db.t,x.tid)),x.kind==='advance'?'تسبيق':'تسوية',E(x.month||'—'),F(c(x.amount))]));
  }
  target.innerHTML='<div class="card"><h3>'+['تفاصيل المداخيل','تفاصيل المصاريف','ديون المدير','حساب الباقي','مصاريف الصيف','التجهيز والإصلاح','حساب الفائض'][i]+' · '+E(m)+'</h3>'+html+'<button class="secondary" onclick="officeOpen(-1)">إغلاق التفاصيل</button></div>';
@@ -1775,7 +1775,7 @@ function emciaFinanceOperationsPlaceholder(){
  const card=(title,value,note,kind="")=>'<div class="card emcia-flow-card '+kind+'" style="flex:1;min-width:175px;margin:0"><div class="muted">'+title+'</div><h3>'+(value==='—'?'—':money(value))+'</h3><small class="muted">'+note+'</small></div>';
  el.innerHTML='<style id="emcia-finance-flow-style">#financeoperations .emcia-flow-card{border-top:3px solid #d8e1ec}#financeoperations .emcia-flow-income{border-top-color:#26866b}#financeoperations .emcia-flow-expense{border-top-color:#b47b49}#financeoperations .emcia-finance-totals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:16px}#financeoperations .emcia-finance-totals .card{margin:0}#financeoperations .emcia-flow-balance{background:#153650!important;color:#fff;border-color:#153650}#financeoperations .emcia-finance-totals .emcia-finance-amount{display:block;margin-top:4px;font-size:clamp(16px,4vw,25px);font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}#financeoperations .emcia-flow-balance .emcia-finance-amount{color:#fff!important}#financeoperations .emcia-flow-section{margin:16px 0 8px;font-size:1.05rem}</style>'+
  '<div class="card"><h3>شاشة المتابعة</h3><p class="muted">تشمل الميزانية أجور الشهر كاملة ولو دُفعت في شهر آخر. تظهر المدفوعات في حركة السيولة بتاريخ الصرف الفعلي.</p><div class="row"><div><label>الشهر</label><input type="month" id="emciaOperationsMonthInput" value="'+esc(m)+'" onchange="window.emciaOperationsMonth=this.value;emciaFinanceOperationsPlaceholder()"></div></div></div>'+
- officePanel(comparison)+'<div class="card"><h3>أداء أجور الأساتذة عن '+esc(m)+'</h3><p>المستحق '+money(payroll.cost/100)+' · المؤدى بما فيه التسبيق المخصوم '+money(payroll.covered/100)+' · المتبقي '+money(payroll.due/100)+'</p><p>خرج من الصندوق خلال هذا الشهر '+money(teacherPaid)+' عن جميع أشهر الاستحقاق.</p><button onclick="officeOpen(1);document.querySelectorAll(\'#officeDetail h4\')[2].scrollIntoView()">تفاصيل الأجور وتواريخ الأداء</button></div>'+financeBridge(comparison)+
+ officePanel(comparison)+tpRoundCard(comparison)+'<div class="card"><h3>أداء أجور الأساتذة عن '+esc(m)+'</h3><p>المستحق '+money(payroll.cost/100)+' · المؤدى بما فيه التسبيق المخصوم '+money(payroll.covered/100)+' · المتبقي '+money(payroll.due/100)+'</p><p>خرج من الصندوق خلال هذا الشهر '+money(teacherPaid)+' عن جميع أشهر الاستحقاق.</p><button onclick="officeOpen(1);document.querySelectorAll(\'#officeDetail h4\')[2].scrollIntoView()">تفاصيل الأجور وتواريخ الأداء</button></div>'+financeBridge(comparison)+
  '<h3 class="emcia-flow-section">المداخيل</h3><div class="row" style="gap:10px;align-items:stretch">'+card("مقبوضات المتعلمين",cash,"الأداءات الدراسية والمداخيل الإضافية المرتبطة بالمتعلمين","emcia-flow-income")+card("مداخيل أخرى",other,"مداخيل غير مرتبطة بمتعلم","emcia-flow-income")+'</div>'+
  '<h3 class="emcia-flow-section">تفاصيل المصاريف</h3><div class="row" style="gap:10px;align-items:stretch">'+
  [['المصاريف الثابتة',fixed,'الكراء وأجور المستخدمين والمصاريف الثابتة الأخرى'],['المصاريف المتغيرة',variable,'باقي المصاريف المسجلة'],['أجور الأساتذة عن الشهر',payroll.cost/100,'المؤدى مع التسبيقات المخصومة '+money(payroll.covered/100)+' · المتبقي '+money(payroll.due/100)]].map(([label,value,note],i)=>'<button type="button" class="card emcia-flow-card emcia-flow-expense" style="flex:1;min-width:175px;margin:0;background:#884323;color:white;white-space:normal" onclick="officeOpen(1);document.querySelectorAll(\'#officeDetail h4\')['+i+'].scrollIntoView({block:\'center\'})">'+label+'<bdi dir="ltr" class="emcia-finance-amount">'+money(value)+'</bdi><small style="color:inherit">'+note+'</small></button>').join('')+'</div>'+
@@ -4093,32 +4093,32 @@ function tpBalance(tid,m,gross){
   if(x.cancelledAt||x.month>m||!/^\d{4}-(0[1-9]|1[0-2])$/.test(x.month))continue;
   amounts.set(x.month,(amounts.get(x.month)||0)+tpCents(x.amount));
  }
- let carry=0;
- for(let mm=[...amounts.keys()].sort()[0];mm&&mm<m;mm=monthShift(mm,1)){
+ let carry=0,incoming=0;
+ const start=[...amounts.keys(),...db.tp.filter(x=>x.tid===tid&&x.roundCents&&!x.cancelledAt&&x.month<m).map(x=>x.month)].sort()[0];for(let mm=start;mm&&mm<m;mm=monthShift(mm,1)){
   carry+=amounts.get(mm)||0;
-  if(!carry)continue;
+
   const past=teacherSettlement(tid,mm);
-  const available=tpCents(past?.confirmedDue??teacherCalculatedDue(tid,mm))-tpCents(past?.amount);
+  const total=carry||incoming?tpCents(past?.confirmedDue??teacherCalculatedDue(tid,mm))+incoming:0; const available=total-tpCents(past?.amount)-Math.min(0,past?.roundCents||0); incoming=(past?.roundCents||0)+Math.min(0,total);
   carry=Math.max(0,carry-Math.max(0,available));
  }
- const direct=amounts.get(m)||0,paid=tpCents(rec?.amount),used=Math.min(carry+direct,Math.max(0,approved-paid));
- const remain=Math.max(0,approved-paid-used);
- return {direct:direct/100,carry:carry/100,used:used/100,next:(carry+direct-used)/100,approved:approved/100,paid:paid/100,remain:remain/100,
- label:!paid&&!used?'لم يؤد بعد':remain?'مؤدى جزئياً':'مؤدى بالكامل'};
+ const direct=amounts.get(m)||0,paid=tpCents(rec?.amount),outgoing=rec?.roundCents||0,used=Math.min(carry+direct,Math.max(0,approved+incoming-paid-Math.min(0,outgoing)));
+ const remain=Math.max(0,approved+incoming-paid-used-outgoing);
+ return {incoming:incoming/100,outgoing:outgoing/100,direct:direct/100,carry:carry/100,used:used/100,next:(carry+direct-used)/100,approved:approved/100,paid:paid/100,remain:remain/100,
+ label:outgoing&&!remain?(outgoing>0?'تمت التسوية مع ترحيل رصيد':'تمت التسوية مع تسبيق تقريب'):!remain&&incoming?'مؤدى بالكامل':!paid&&!used?'لم يؤد بعد':remain?'مؤدى جزئياً':'مؤدى بالكامل'};
 }
 function tpAfterAdvances(gross,b){
- return Math.max(0,tpCents(gross)-tpCents(b.direct)-tpCents(b.carry))/100;
+ return Math.max(0,tpCents(gross)+tpCents(b.incoming)-tpCents(b.direct)-tpCents(b.carry))/100;
 }
 function tpPrintedSummary(b,format,gross=b.approved){
- if(!b.direct&&!b.carry)return '';
+ if(!b.direct&&!b.carry&&!b.incoming&&!b.outgoing)return '';
  const advances=(tpCents(b.direct)+tpCents(b.carry))/100;
  const net=tpAfterAdvances(gross,b);
- return '<div style="break-inside:avoid;text-align:center;line-height:1.6;margin:5px 0">مجموع التسبيقات <bdi dir="ltr">'+format(advances)+'</bdi><br><b>الباقي بعد خصم التسبيقات <bdi dir="ltr">'+format(net)+'</bdi></b></div>';
+ return '<div style="break-inside:avoid;text-align:center;line-height:1.6;margin:5px 0">مجموع التسبيقات <bdi dir="ltr">'+format(advances)+'</bdi><br><b>الباقي بعد خصم التسبيقات <bdi dir="ltr">'+format(net)+'</bdi></b>'+(b.incoming?'<br>رصيد التقريب السابق '+format(b.incoming):'')+(b.outgoing?'<br>المؤدى '+format(b.paid)+' · رصيد التقريب للشهر المقبل '+format(b.outgoing):'')+'</div>';
 }
 function tpSummary(b){
- if(!b.direct&&!b.carry)return '';
+ if(!b.direct&&!b.carry&&!b.incoming&&!b.outgoing)return '';
  return '<div style="break-inside:avoid;margin:10px 0;line-height:1.8"><b>بيان التسبيقات</b><br>'+
- [['المستحق المعتمد',b.approved],['تسبيقات مخصصة للشهر',b.direct],['مرحّل من السابق',b.carry],['الباقي بعد خصم التسبيقات',tpAfterAdvances(b.approved,b)],['المؤدى عند التسوية',b.paid],['المرحّل للشهر المقبل',b.next],['الصافي المتبقي للأداء',b.remain]].map(([k,v])=>k+' <bdi>'+money(v)+'</bdi>').join(' · ')+'</div>';
+ [['فرق التقريب السابق',b.incoming],['فرق التقريب للشهر المقبل',b.outgoing],['المستحق المعتمد',b.approved],['تسبيقات مخصصة للشهر',b.direct],['مرحّل من السابق',b.carry],['الباقي بعد خصم التسبيقات',tpAfterAdvances(b.approved,b)],['المؤدى عند التسوية',b.paid],['المرحّل للشهر المقبل',b.next],['الصافي المتبقي للأداء',b.remain]].map(([k,v])=>k+' <bdi>'+money(v)+'</bdi>').join(' · ')+'</div>';
 }
 function tpCashOut(day){
  return db.tp.reduce((v,x)=>v+(x.date===day&&x.method==='cash'&&!x.cancelledAt?tpCents(x.amount):0),0)/100;
@@ -4215,8 +4215,51 @@ function teacherSettlementStatus(calc,rec){
  let paid=+rec.amount||0,remain=Math.max(0,(+rec.confirmedDue||calc)-paid);
  return {label:paid<=0?"لم يؤد بعد":remain>0.01?"مؤدى جزئياً":"مؤدى بالكامل",paid,remain}
 }
+function tpRoundCard(f){
+ const rows=f.teachers.filter(r=>r.b.incoming||r.b.outgoing);
+ if(!rows.length)return '';
+ return '<div class="card"><h3>أرصدة التقريب بالدرهم</h3><p>الموجب لصالح الأستاذ والسالب لصالح المؤسسة</p><table><tr><th>الأستاذ</th><th>السابق</th><th>المرحّل للشهر المقبل</th></tr>'+rows.map(r=>'<tr><td>'+esc(objName(r.t))+'</td><td dir="ltr">'+money(r.b.incoming)+'</td><td dir="ltr">'+money(r.b.outgoing)+'</td></tr>').join('')+'</table></div>';
+}
+function tpRoundRows(m){
+ return db.t.flatMap(t=>{
+  const rec=teacherSettlement(t.id,m);
+  if(!rec)return [];
+  const b=tpBalance(t.id,m,rec.confirmedDue);
+  return b.remain>0&&tpCents(b.remain)<500&&tpCents(b.paid)%500===0&&!tpLater(t.id,m)?[{rec,t,b}]:[];
+ });
+}
+function tpLater(tid,m){return db.tp.some(x=>x.tid===tid&&x.kind!=='advance'&&!x.cancelledAt&&x.month>m)}
+function tpSetRound(rec,cents){
+ const old=rec.roundCents||0;
+ if(old===cents)return;
+ rec.roundCents=cents;
+ rec.updatedAt=new Date().toISOString();
+ rec.roundHistory=[...(rec.roundHistory||[]),{at:rec.updatedAt,from:old,to:cents,actor:deskActor(),target:monthShift(rec.month,1)}];
+}
+function tpBatchRound(){
+ if(!emciaCanViewManagement())return;
+ const m=window.tpMonth||nowMonth(),rows=tpRoundRows(m);
+ if(!rows.length)return alert('لا توجد فروقات مؤهلة لهذا الشهر. راجع التسويات اللاحقة إن وجدت.');
+ if(!confirm('ترحيل الفروقات إلى '+monthShift(m,1)+' دون تغيير الأداءات المسجلة؟\n'+rows.map(r=>objName(r.t)+' · '+money(r.b.remain)).join('\n')+'\nالمجموع '+money(rows.reduce((v,r)=>v+tpCents(r.b.remain),0)/100)))return;
+ for(const r of rows)tpSetRound(r.rec,tpCents(r.b.remain));
+ save();teacherpay();
+}
+function tpRoundPanel(m){
+ if(!emciaCanViewManagement())return '';
+ const rows=tpRoundRows(m),done=db.tp.filter(x=>x.month===m&&!x.cancelledAt&&x.roundCents);
+ return '<div class="card"><h3>فروقات التقريب · '+esc(m)+'</h3><p>الفروق الأقل من 5 دراهم بعد أداء مضاعف لـ 5. الترحيل إلى '+esc(monthShift(m,1))+' لا يغيّر مبلغ الأداء.</p>'+
+ rows.map(r=>esc(objName(r.t))+' · '+money(r.b.remain)).join('، ')+
+ '<button type="button" onclick="tpBatchRound()" '+(!rows.length?'disabled':'')+'>تسوية وترحيل الفروقات ('+rows.length+')</button>'+
+ done.map(r=>'<p>'+esc(name(db.t,r.tid))+' · '+(r.roundCents>0?'لصالح الأستاذ':'لصالح المؤسسة')+' '+money(Math.abs(r.roundCents)/100)+'</p>').join('')+'</div>';
+}
+function tpPickRound(mode){
+ const due=Number($('#tpDue').value),b=tpBalance(window.tpTid,window.tpMonth||nowMonth(),due),n=tpCents(tpAfterAdvances(due,b));
+ const v=mode===0?n:500*(mode<0?Math.floor(n/500):Math.ceil(n/500));
+ $('#tpAmount').value=(v/100).toFixed(2);
+ $('#tpRoundCheck').checked=v!==n;tpNetPreview();
+}
 function teacherpay(){
- let teachers=db.t.filter(x=>x.active!==false||tpAdvances(x.id).length).sort((a,b)=>objName(a).localeCompare(objName(b),"ar"));
+ let teachers=db.t.filter(x=>x.active!==false||db.tp.some(r=>r.tid===x.id&&r.roundCents)||tpAdvances(x.id).length).sort((a,b)=>objName(a).localeCompare(objName(b),"ar"));
  if(emciaIsSecretary()){
   const id=window.tpTid||'';
   $("#teacherpay").innerHTML='<div class="card"><h3>تسبيقات الأساتذة</h3><label>الأستاذ<select id="tpStaffChoice"><option value="">— اختر الأستاذ —</option>'+teachers.map(t=>'<option value="'+esc(t.id)+'" '+(id===t.id?'selected':'')+'>'+esc(objName(t))+'</option>').join('')+'</select></label></div>'+(id?tpAdvancePanel(id,null):'');
@@ -4225,16 +4268,17 @@ function teacherpay(){
  }
  let tid=window.tpTid||"",m=window.tpMonth||nowMonth(),calc=tid?teacherCalculatedDue(tid,m):0,rec=tid?teacherSettlement(tid,m):null,st=tid?tpBalance(tid,m,calc):null;
  $("#teacherpay").innerHTML=`<div class="card"><h3>تسوية مستحقات الأساتذة</h3><p class="muted">المستحق المحسوب يشمل حصص أداءات شهر الدراسة وحصص المتأخرات المقبوضة خلال الشهر. راجع التسويات السابقة لتفادي الصرف المكرر. لا يعتبر مؤدى للأستاذ إلا بعد تسجيل الاستلام فعلياً.</p><div class="row"><div><label>الأستاذ</label><select onchange="window.tpTid=this.value;teacherpay()"><option value="">— اختر الأستاذ —</option>${teachers.map(x=>`<option value="${x.id}" ${x.id===tid?"selected":""}>${esc(objName(x))}</option>`).join("")}</select></div><div><label>الشهر المستحق عنه</label><input type="month" value="${m}" onchange="window.tpMonth=this.value;teacherpay()"></div></div></div>
+ ${tpRoundPanel(m)}
  ${!tid?`<div class="card"><p class="muted">اختر الأستاذ لعرض مستحقه الشهري وتسويته.</p></div>`:`<div class="grid"><div class="card"><div class="muted">المستحق المحسوب</div><div class="kpi">${money(calc)}</div></div><div class="card"><div class="muted">المؤدى عند التسوية</div><div class="kpi">${money(st.paid)}</div></div><div class="card"><div class="muted">الصافي المتبقي</div><div class="kpi">${money(st.remain)}</div></div></div><div class="metric-status-bar" role="status"><span>${("الحالة")}</span><strong>${(st.label)}</strong></div>
  ${tpAdvancePanel(tid,st)}
- <div class="card"><h3>تأكيد التسوية</h3><div class="row"><div><label>المستحق المعتمد</label><input id="tpDue" oninput="tpNetPreview()" type="number" min="0" step="0.01" value="${rec?+rec.confirmedDue||0:calc.toFixed(2)}"></div><div><label>مبلغ التسوية دون التسبيقات</label><input id="tpAmount" type="number" min="0" step="0.01" value="${rec?+rec.amount||0:""}"></div><div><label>تاريخ الاستلام</label><input id="tpDate" type="date" value="${rec?.date||today()}"></div><div><label>طريقة الأداء</label><select id="tpMethod"><option value="cash" ${rec?.method==="cash"?"selected":""}>نقداً</option><option value="bank" ${rec?.method==="bank"?"selected":""}>تحويل بنكي</option><option value="cheque" ${rec?.method==="cheque"?"selected":""}>شيك</option><option value="other" ${rec?.method==="other"?"selected":""}>أخرى</option></select></div></div><p id="tpNet"></p><label>ملاحظة</label><input id="tpNote" value="${esc(rec?.note||"")}" placeholder="اختياري"><div class="row" style="margin-top:12px"><button onclick="tpConfirmCalculated()">✓ اعتماد المبلغ المحسوب</button><button onclick="saveTeacherSettlement()">💾 تسجيل / تحديث التسوية</button></div><p class="muted">زر «اعتماد المبلغ المحسوب» يضع قيمة المستحق المحسوبة في خانة المستحق المعتمد. أدخل مجموع ما تسلمه الأستاذ عند التسوية دون التسبيقات. تحديث التسوية يعوّض المبلغ السابق.</p></div>`}
+ <div class="card"><h3>تأكيد التسوية</h3><div class="row"><div><label>المستحق المعتمد</label><input id="tpDue" oninput="tpNetPreview()" type="number" min="0" step="0.01" value="${rec?+rec.confirmedDue||0:calc.toFixed(2)}"></div><div><label>مبلغ التسوية دون التسبيقات</label><input id="tpAmount" oninput="tpNetPreview()" type="number" min="0" step="0.01" value="${rec?+rec.amount||0:""}"></div><div><label>تاريخ الاستلام</label><input id="tpDate" type="date" value="${rec?.date||today()}"></div><div><label>طريقة الأداء</label><select id="tpMethod"><option value="cash" ${rec?.method==="cash"?"selected":""}>نقداً</option><option value="bank" ${rec?.method==="bank"?"selected":""}>تحويل بنكي</option><option value="cheque" ${rec?.method==="cheque"?"selected":""}>شيك</option><option value="other" ${rec?.method==="other"?"selected":""}>أخرى</option></select></div></div><div class="row"><button onclick="tpPickRound(-1)">تقريب بالنقصان</button><button onclick="tpPickRound(1)">تقريب بالزيادة</button><button onclick="tpPickRound(0)">أداء دقيق</button></div><label><input type="checkbox" id="tpRoundCheck" ${rec?.roundCents?"checked":""} onchange="tpNetPreview()"> تسوية وترحيل فرق التقريب</label><p id="tpNet"></p><label>ملاحظة</label><input id="tpNote" value="${esc(rec?.note||"")}" placeholder="اختياري"><div class="row" style="margin-top:12px"><button onclick="tpConfirmCalculated()">✓ اعتماد المبلغ المحسوب</button><button onclick="saveTeacherSettlement()">💾 تسجيل / تحديث التسوية</button></div><p class="muted">زر «اعتماد المبلغ المحسوب» يضع قيمة المستحق المحسوبة في خانة المستحق المعتمد. أدخل مجموع ما تسلمه الأستاذ عند التسوية دون التسبيقات. تحديث التسوية يعوّض المبلغ السابق.</p></div>`}
  ${tid&&rec?`<div class="card"><h3>آخر تسوية مسجلة</h3><table><tr><th>الشهر</th><th>اسم المستلم</th><th>المستحق المعتمد</th><th>المبلغ المستلم</th><th>المتبقي</th><th>التاريخ</th><th>الحالة</th></tr><tr><td>${m}</td><td>${esc(objName(by(db.t,rec.tid))||"—")}</td><td>${money(rec.confirmedDue)}</td><td>${money(rec.amount)}</td><td>${money(st.remain)}</td><td>${esc(rec.date)}</td><td>${st.label}</td></tr></table></div>`:""}`;if(tid)tpNetPreview();applyLang()
 }
 function tpNetPreview(){
  const tid=window.tpTid,m=window.tpMonth||nowMonth(),due=+$("#tpDue").value;
  const b=tpBalance(tid,m,due),limit=tpAfterAdvances(due,b);
  const excess=tpCents(b.paid)-tpCents(limit);
- $("#tpNet").textContent="الصافي بعد خصم التسبيقات: "+money(limit)+(excess>0?" · تنبيه: الأداء المسجل يتجاوز الصافي بمقدار "+money(excess/100)+". راجع المبلغ المستلم فعلياً والرصيد المرحّل قبل التحديث.":"");
+ const delta=tpCents(limit)-tpCents($('#tpAmount').value); $('#tpNet').textContent='رصيد التقريب السابق '+money(b.incoming)+' · الصافي '+money(limit)+($('#tpRoundCheck').checked?' · فرق التقريب '+money(Math.abs(delta)/100)+(delta<0?' لصالح المؤسسة':' لصالح الأستاذ'):'');
 }
 function tpConfirmCalculated(){
  let tid=window.tpTid||"",m=window.tpMonth||nowMonth();if(!tid)return alert("اختر الأستاذ");
@@ -4245,10 +4289,16 @@ function saveTeacherSettlement(){
  let due=+($("#tpDue")?.value||0),amount=+($("#tpAmount")?.value||0);
  if(!emciaCanViewManagement()||!Number.isFinite(due)||!Number.isFinite(amount)||due<0||amount<0||!emciaValidDate($("#tpDate").value))return alert("تحقق من بيانات التسوية");
  const b=tpBalance(tid,m,due);
- if((b.direct||b.carry)&&tpCents(amount)>tpCents(tpAfterAdvances(due,b))&&tpCents(amount)!==tpCents(b.paid))return alert("المبلغ يتجاوز الصافي بعد خصم التسبيقات. راجع مبلغ التسوية.");
- if(amount>due+0.01&&!confirm("المبلغ المستلم أكبر من المستحق المعتمد. هل تريد المتابعة؟"))return;
+ const limit=tpCents(tpAfterAdvances(due,b)),delta=limit-tpCents(amount),round=$('#tpRoundCheck').checked?delta:0;
+ if(!$('#tpDue').value||!$('#tpAmount').value||!$('#tpAmount').checkValidity()||!$('#tpDue').checkValidity())return alert('تحقق من المبالغ');
+ if(round&&(Math.abs(round)>=500||tpCents(amount)%500!==0))return alert('اختر مضاعف 5 بفارق أقل من 5 دراهم.');
+ if(round!==tpCents(b.outgoing)&&tpLater(tid,m))return alert('توجد تسوية لاحقة. راجعها أولاً.');
+ if(round||b.outgoing){
+  if(!confirm('المبلغ المؤدى '+money(amount)+' · '+(round?'ترحيل '+money(Math.abs(round)/100)+(round>0?' لصالح الأستاذ':' لصالح المؤسسة')+' إلى '+monthShift(m,1):'إلغاء الترحيل السابق')+'؟'))return;
+ }else if(delta<0&&tpCents(amount)!==tpCents(b.paid))return alert('راجع مبلغ التسوية أو اختر التقريب بالزيادة.');
+
  let rec=teacherSettlement(tid,m),data={tid,month:m,confirmedDue:due,amount,date:$("#tpDate")?.value||today(),method:$("#tpMethod")?.value||"cash",note:$("#tpNote")?.value||"",updatedAt:new Date().toISOString()};
- if(rec)Object.assign(rec,data);else db.tp.push({id:uid(),...data});
+ if(rec)Object.assign(rec,data);else {rec={id:uid(),...data};db.tp.push(rec)} tpSetRound(rec,round);
  save();teacherpay()
 }
 let emciaExtraDraft=[];
@@ -6476,10 +6526,10 @@ function teacherMatchRows(m,accounts){
  return db.t.map(t=>{
   const ar=accounts.filter(a=>by(db.g,a.gid)?.tid===t.id),v=emciaAccountTotals(ar);
   const late=emciaTeacherLateCashRows(t.id,m),study=tpCents(v.teacher),prior=tpCents(emciaTeacherLateCashTotal(t.id,m)),gross=study+prior;
-  const b=tpBalance(t.id,m,gross/100),adv=tpCents(b.direct)+tpCents(b.carry),net=Math.max(0,gross-adv);
+  const b=tpBalance(t.id,m,gross/100),adv=tpCents(b.direct)+tpCents(b.carry),net=Math.max(0,tpCents(b.approved)+tpCents(b.incoming)-adv);
   const written=paper.find(p=>p.tid===t.id&&p.month===m)?.cents??null;
   return {t,ar,v,late,study,prior,gross,b,adv,net,paid:tpCents(b.paid),due:tpCents(b.remain),written,students:new Set(ar.map(a=>a.sid)).size,rate:v.due?Math.min(100,v.paid/v.due*100):0};
- }).filter(r=>r.t.active!==false||r.ar.length||r.gross||r.adv||r.paid||r.written!==null||teacherSettlement(r.t.id,m)).sort((a,b)=>b.v.paid-a.v.paid);
+ }).filter(r=>r.t.active!==false||r.ar.length||r.gross||r.b.incoming||r.adv||r.paid||r.written!==null||teacherSettlement(r.t.id,m)).sort((a,b)=>b.v.paid-a.v.paid);
 }
 function teacherMatch(m,accounts,teachers){
  const root=$('#teacherMatch');if(!root||!emciaCanViewManagement())return;
