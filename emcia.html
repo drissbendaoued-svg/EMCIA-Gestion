@@ -5,7 +5,7 @@
 <title>EMCIA Gestion</title>
 <script src="./emcia-translations.js"></script>
 <script src="./emcia-i18n.js"></script>
-<meta name="emcia-release" content="2027.01.02.03">
+<meta name="emcia-release" content="2027.01.02.04">
 <meta name="application-name" content="EMCIA Gestion">
 <meta name="apple-mobile-web-app-title" content="EMCIA Gestion">
 <meta name="theme-color" content="#102a43">
@@ -858,7 +858,7 @@ main .page:not(#workspace):not(#home) textarea:focus-visible{outline:2px solid #
 <summary id="emcia-sync-indicator" data-sync-state="pending" aria-label="حالة الاتصال والمزامنة"><span aria-hidden="true"></span></summary>
 <div id="emcia-cloud-detail" aria-hidden="true"></div>
 </details>
-<button type="button" data-emcia-untranslated id="emcia-release" dir="ltr">2027.01.02.03</button>
+<button type="button" data-emcia-untranslated id="emcia-release" dir="ltr">2027.01.02.04</button>
 <span id="emcia-cloud-status" class="emcia-visually-hidden" role="status" aria-live="polite"></span>
 </div>
 </header>
@@ -1798,6 +1798,7 @@ function emciaFinanceOperationsPlaceholder(){
  '<div class="card"><h3 style="font-weight:650">تفاصيل حسابات المتعلمين والمقبوضات</h3><div style="margin-top:12px">'+emciaAccountsHTML(m,{shares:true})+'<div class="emcia-operations-table-scroll"><table><tr><th>أداءات الشهر</th><th>ديون سابقة محصلة</th><th>تسبيقات لأشهر مقبلة</th><th>مقبوضات بالحصة</th><th>مداخيل إضافية من المتعلمين</th></tr><tr><td>'+money(current)+'</td><td>'+money(arrears)+'</td><td>'+money(advances)+'</td><td>'+money(sessionCash)+'</td><td>'+money(learnerExtras)+'</td></tr></table></div></div></div>';
 }
 function show(id){
+ if(id==="expenses"&&!$("#expenses").classList.contains("active")&&$("#expenseRecordsMonth"))$("#expenseRecordsMonth").value="";
  if(!emciaCanOpenPage(id)){alert("هذه الصفحة مخصصة للمدير والمحاسب.");return}
  if(id==="home"){enterApp();return}
 
@@ -4426,7 +4427,17 @@ function emciaLinkObligationExpense(){
  Object.assign(x,{obligationId:pending.id,obligationMonth:pending.month});window.pendingObligation=null;save();expenses();
 }
 
+function expenseDueMonth(x){return x.obligationMonth||emciaAccountingMonth(x)}
+function renderExpenseMonth(){
+ const input=$('#expenseRecordsMonth'),current=emciaLocalDay().slice(0,7);
+ const month=input.value||current;
+ input.value=month;
+ const items=db.x.filter(x=>expenseDueMonth(x)===month).reverse();
+ $('#expenseRecordsBody').innerHTML=items.map(x=>`<tr><td>${esc(x.date||x.month)}</td><td>${esc(x.cat)}</td><td>${x.type==="fixed"?"ثابت":"متغير"}</td><td>${money(x.a)}</td><td>${esc(x.note||"")}</td><td class="actions"><button onclick="editSimple('x','${x.id}')">✏️</button><button class="danger" onclick="delTx('x','${x.id}')">🗑️</button></td></tr>`).join("")||'<tr><td colspan="6">لا توجد مصاريف مسجلة لهذا الشهر.</td></tr>';
+ $('#expenseRecordsTotal').textContent=money(items.reduce((n,x)=>n+tpCents(x.a),0)/100);
+}
 function expenses(){
+ const selected=$('#expenseRecordsMonth')?.value||emciaLocalDay().slice(0,7);
  const generalIncome=db.oi.filter(x=>!x.sid);
  $("#expenses").innerHTML=(window.pendingObligation?emciaObligationsHTML(true):"")+`<div class="grid"><div class="card" id="expenseEntryPanel"><h3 style="font-weight:750">المصاريف</h3><div class="row"><select id="xc"><option value="">— اختر المصروف —</option>${expenseCats.map(x=>`<option>${x}</option>`)}</select><select id="xt"><option value="fixed">ثابت</option><option value="variable">متغير</option></select><input id="xa" type="number" placeholder="المبلغ"><input id="xd" type="date" value="${emciaLocalDay()}"><input id="xn" placeholder="ملاحظة"><button onclick="addExpense()">إضافة مصروف</button></div></div>
  <div class="card" id="incomeEntryPanel"><h3>مداخيل عامة</h3>
@@ -4437,7 +4448,13 @@ function expenses(){
  <div class="card" id="oiRegistered"><h3>المداخيل الأخرى المسجلة</h3><div class="tablewrap"><table><thead><tr><th>تاريخ الأداء</th><th>المصدر</th><th>المبلغ</th><th>التوصيل</th><th>ملاحظة</th><th>الإجراء</th></tr></thead>
  <tbody>${generalIncome.slice().reverse().map(x=>`<tr><td>${esc(x.date||x.month||"—")}</td><td>${esc(x.cat)}</td><td>${money(x.a)}</td><td>${esc(x.receiptNo||"—")}</td><td>${esc(x.note||"")}</td><td class="actions"><button onclick="editSimple('oi','${x.id}')">✏️</button><button class="danger" onclick="delTx('oi','${x.id}')">🗑️</button></td></tr>`).join("")}</tbody>
  <tfoot><tr><th colspan="2">إجمالي المداخيل المسجلة — جميع الأشهر</th><th id="oiRegisteredTotal">${money(generalIncome.reduce((sum,x)=>sum+(+x.a||0),0))}</th><td colspan="3"></td></tr></tfoot></table></div></div>
- <div class="card" id="expenseRecordsPanel"><h3 style="font-weight:750">المصاريف المسجلة</h3><table><tr><th>التاريخ</th><th>الفئة</th><th>النوع</th><th>المبلغ</th><th>ملاحظة</th><th></th></tr>${db.x.slice().reverse().map(x=>`<tr><td>${esc(x.date||x.month)}</td><td>${esc(x.cat)}</td><td>${x.type==="fixed"?"ثابت":"متغير"}</td><td>${money(x.a)}</td><td>${esc(x.note||"")}</td><td class="actions"><button onclick="editSimple('x','${x.id}')">✏️</button><button class="danger" onclick="delTx('x','${x.id}')">🗑️</button></td></tr>`).join("")}</table></div>`;
+ <div class="card" id="expenseRecordsPanel"><h3>المصاريف المسجلة</h3>
+ <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><label for="expenseRecordsMonth">شهر الاستحقاق</label>
+ <input style="width:auto" id="expenseRecordsMonth" type="month" value="${esc(selected)}" onchange="renderExpenseMonth()">
+ <button style="width:auto" type="button" onclick="document.getElementById('expenseRecordsMonth').value='';renderExpenseMonth()">الشهر الحالي</button></div>
+ <div class="tablewrap"><table><thead><tr><th>تاريخ الأداء</th><th>الفئة</th><th>النوع</th><th>المبلغ</th><th>ملاحظة</th><th>الإجراءات</th></tr></thead>
+ <tbody id="expenseRecordsBody"></tbody><tfoot><tr><th colspan="3">مجموع مصاريف الشهر</th><th id="expenseRecordsTotal"></th><td colspan="2"></td></tr></tfoot></table></div></div>`;
+ renderExpenseMonth();
  emciaExtraRender();
 }
 function addExpense(){
