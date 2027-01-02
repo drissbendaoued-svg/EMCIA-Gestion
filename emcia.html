@@ -5,7 +5,7 @@
 <title>EMCIA Gestion</title>
 <script src="./emcia-translations.js"></script>
 <script src="./emcia-i18n.js"></script>
-<meta name="emcia-release" content="2027.01.02.08">
+<meta name="emcia-release" content="2027.01.02.09">
 <meta name="application-name" content="EMCIA Gestion">
 <meta name="apple-mobile-web-app-title" content="EMCIA Gestion">
 <meta name="theme-color" content="#102a43">
@@ -858,7 +858,7 @@ main .page:not(#workspace):not(#home) textarea:focus-visible{outline:2px solid #
 <summary id="emcia-sync-indicator" data-sync-state="pending" aria-label="حالة الاتصال والمزامنة"><span aria-hidden="true"></span></summary>
 <div id="emcia-cloud-detail" aria-hidden="true"></div>
 </details>
-<button type="button" data-emcia-untranslated id="emcia-release" dir="ltr">2027.01.02.08</button>
+<button type="button" data-emcia-untranslated id="emcia-release" dir="ltr">2027.01.02.09</button>
 <span id="emcia-cloud-status" class="emcia-visually-hidden" role="status" aria-live="polite"></span>
 </div>
 </header>
@@ -6380,6 +6380,24 @@ async function emciaReviewDuplicatePayment(key){
   location.reload();
  }catch(e){alert('لم يتم الإلغاء: '+e.message)}
 }
+function emciaPreviousMonthFollowup(accounts,day){
+ const month=monthShift(day.slice(0,7),-1),rows=[];
+ for(const a of accounts){
+  if(a.mode!=='monthly')continue;
+  const remaining=a.details.filter(x=>x.mm===month).reduce((n,x)=>n+Math.max(0,tpCents(x.rem)),0);
+  if(!remaining)continue;
+  const student=by(db.s,a.sid),group=by(db.g,a.gid);
+  if(!student||!group||group.active===false||student.active===false||!db.e.some(e=>e.sid===a.sid&&e.gid===a.gid&&e.billingMode!=='session'&&emciaEnrollmentDate(e,day)))continue;
+  const last=db.at2.filter(x=>x.sid===a.sid&&x.gid===a.gid&&x.date<=day&&['present','late','leftEarly'].includes(x.status)).map(x=>x.date).sort().pop();
+  rows.push({student:objName(student),group:group.n,last,remaining});
+ }
+ if(!rows.length)return '';
+ const amount=n=>'<bdi dir="ltr">'+money(n/100)+'</bdi>';
+ return '<h3>متابعة الكاتبة · واجبات '+month+' المتبقية</h3><p>تسجيلات نشطة تحتاج إلى مراجعة · '+rows.length+' · '+amount(rows.reduce((n,r)=>n+r.remaining,0))+'</p>'+
+ '<p>راجعي التواصيل وتغيير الفوج مع الأستاذ، ثم تحققي من الاستمرار أو تاريخ التوقف أو وجود تأجيل متفق عليه وموعده. غياب سجل الحضور لا يثبت التوقف. لا تسجّلي تفاصيل شخصية حساسة.</p>'+
+ '<div class="tablewrap"><table><thead><tr><th>المتعلم</th><th>الفوج</th><th>المتبقي</th><th>آخر حضور مسجل بالفوج</th></tr></thead><tbody>'+
+ rows.sort((a,b)=>a.group.localeCompare(b.group)).map(r=>'<tr><td>'+esc(r.student)+'</td><td>'+esc(r.group)+'</td><td>'+amount(r.remaining)+'</td><td>'+esc(r.last||'غير مسجل')+'</td></tr>').join('')+'</tbody></table></div>';
+}
 function emciaAdministrativeAlerts(){
  const panel=document.getElementById('alerts');if(!panel)return;
  panel.replaceChildren();
@@ -6399,6 +6417,7 @@ function emciaAdministrativeAlerts(){
  filters.append(monthLabel,typeLabel,allMonths);
  panel.append(heading,intro);
  const duplicateSection=document.createElement('div');duplicateSection.id='emcia-duplicate-alerts';duplicateSection.className='card';emciaRenderDuplicateAlerts(duplicateSection);panel.appendChild(duplicateSection);
+ const followup=document.createElement('section');followup.className='card';panel.appendChild(followup);
  const arrearsSection=document.createElement('div');arrearsSection.className='card';arrearsSection.innerHTML='<h3><strong>المتأخرات والأداءات الجزئية</strong></h3>';
  arrearsSection.append(filters,count,go,list);panel.appendChild(arrearsSection);
  if(emciaCanViewManagement()){
@@ -6417,6 +6436,8 @@ function emciaAdministrativeAlerts(){
   const selected=monthInput.value, current=emciaArrearsMonth(),items=[];
   // Reuse the same reconciled ledger as Arrears, rather than calculating alerts separately.
   const accounts=emciaArrearsAccounts(current);
+  followup.innerHTML=(emciaIsSecretary()||emciaCanViewManagement())?emciaPreviousMonthFollowup(accounts,emciaLocalDay()):'';
+  followup.hidden=!followup.innerHTML;
   accounts.forEach(account=>{
    const student=by(db.s,account.sid),group=by(db.g,account.gid);
    if(!student||!group)return;
