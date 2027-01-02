@@ -5,7 +5,7 @@
 <title>EMCIA Gestion</title>
 <script src="./emcia-translations.js"></script>
 <script src="./emcia-i18n.js"></script>
-<meta name="emcia-release" content="2027.01.02.05">
+<meta name="emcia-release" content="2027.01.02.06">
 <meta name="application-name" content="EMCIA Gestion">
 <meta name="apple-mobile-web-app-title" content="EMCIA Gestion">
 <meta name="theme-color" content="#102a43">
@@ -858,7 +858,7 @@ main .page:not(#workspace):not(#home) textarea:focus-visible{outline:2px solid #
 <summary id="emcia-sync-indicator" data-sync-state="pending" aria-label="حالة الاتصال والمزامنة"><span aria-hidden="true"></span></summary>
 <div id="emcia-cloud-detail" aria-hidden="true"></div>
 </details>
-<button type="button" data-emcia-untranslated id="emcia-release" dir="ltr">2027.01.02.05</button>
+<button type="button" data-emcia-untranslated id="emcia-release" dir="ltr">2027.01.02.06</button>
 <span id="emcia-cloud-status" class="emcia-visually-hidden" role="status" aria-live="polite"></span>
 </div>
 </header>
@@ -2551,6 +2551,31 @@ function emciaOccurs(s,date){
 }
 function emciaScheduledCount(gid,from,to){
  let count=0;for(let d=from;d&&d<=to;){if(d.slice(8)<="28")count+=db.sch.filter(x=>x.active!==false&&x.gid===gid&&!(x.type==="makeup"&&x.originId)&&emciaOccurs(x,d)).length;const dt=new Date(d+'T12:00:00Z');dt.setUTCDate(dt.getUTCDate()+1);d=dt.toISOString().slice(0,10)}return count;
+}
+function emciaAlertDueDate(e,m,asOf=emciaLocalDay()){
+ if(!e?.start||m<e.start.slice(0,7))return "—";
+ const first=e.start.slice(0,7);
+ let reset="",latest="",edited="",stamp="";
+ for(const x of e.monthlySettlements||[])if(x.month>=first&&x.month<m&&x.month>reset)reset=x.month;
+ for(const x of db.adj||[])if(x.sid===e.sid&&x.gid===e.gid&&x.month>=first&&x.month<m&&x.month>reset&&emciaApprovedMonthlyDue(e,x.month)!==null)reset=x.month;
+ for(const p of db.p){
+  if(p.sid!==e.sid||p.gid!==e.gid||!p.receiptDueDates||p.cancelledAt||p.voidedAt||p.date>asOf||!(Number(p.netAfterRefund??p.a)>0))continue;
+  const id=p.enrollmentId||p.eid;
+  if(id&&id!==e.id&&by(db.e,id))continue;
+  for(const [mm,date] of Object.entries(p.receiptDueDates)){
+   if(mm<first||mm>m||mm<=reset||mm<latest||!emciaValidDate(date)||date.slice(0,7)>mm||!(allocatedAmountForMonth(p,mm)>0))continue;
+   const when=p.updatedAt||p.createdAt||p.date||'';
+   if(mm===latest&&when<stamp)continue;
+   latest=mm;edited=date;stamp=when;
+  }
+ }
+ if(latest===m)return edited;
+ if(edited){
+  const base=edited.slice(0,7);
+  const period=base===latest?m:base===monthShift(latest,-1)?monthShift(m,-1):'';
+  if(period)return period+'-'+String(Math.min(+edited.slice(8),+emciaMonthEnd(period).slice(8))).padStart(2,'0');
+ }
+ return emciaMonthlyDate(e,m);
 }
 function emciaMonthlyDate(e,m){
  if(!e?.start||!m||m<e.start.slice(0,7))return "—";
@@ -4572,7 +4597,7 @@ function budget(){
 function addSaving(){let a=+$("#sa").value;if(!(a>0))return alert("أدخل المبلغ");db.sv.push({id:uid(),fund:$("#sf").value,a,month:$("#sm").value});save();budget()}
 function dueInfo(e,m,paid){
  let start=e.start||"",due=dueForEnrollmentMonth(e,m);
- let dueDate=emciaMonthlyDate(e,m);
+ let dueDate=emciaAlertDueDate(e,m);
  let ps=db.p.filter(p=>p.sid===e.sid&&p.gid===e.gid&&p.allocMonth===m).sort((a,b)=>(a.date||"").localeCompare(b.date||""));
  let last=ps.length?ps[ps.length-1].date:"";
  let status=paid===0?"غير مؤدى":paid<due?"جزئي":last&&last>dueDate?"مؤدى متأخراً":"مؤدى في الموعد";
@@ -5464,7 +5489,7 @@ function emciaDailyPaymentRows(date,filters={}){
 
   const details=[];
   for(const mm of monthRange(e.start,month)){
-   const dueDate=emciaMonthlyDate(e,mm);if(dueDate>date)continue;
+   const dueDate=emciaAlertDueDate(e,mm,date);if(dueDate>date)continue;
    const due=Math.round(dueForEnrollmentMonth(e,mm)*100);
    const paid=db.p.filter(p=>p.sid===e.sid&&!p.voidedAt&&!p.cancelledAt&&target(p.sid,p.gid,mm)===e.gid&&(p.date||'')<=date).reduce((sum,p)=>{
     const ratio=p.netAfterRefund!=null&&+p.a>0?Math.max(0,+p.netAfterRefund)/(+p.a):1;
@@ -5472,7 +5497,7 @@ function emciaDailyPaymentRows(date,filters={}){
    },0);
    const remaining=Math.max(0,due-paid);if(remaining<=0)continue;
    if(filters.status==='unpaid'&&paid>0||filters.status==='partial'&&paid<=0||filters.status==='previous'&&mm>=month)continue;
-   details.push({gid:e.gid,month:mm,due:due/100,paid:paid/100,remaining:remaining/100,previous:mm<month});
+   details.push({gid:e.gid,month:mm,dueDate,due:due/100,paid:paid/100,remaining:remaining/100,previous:mm<month});
   }
   if(!details.length)continue;
   let row=rows.get(e.sid);if(!row){row={student,sid:e.sid,details:[],sessions:[]};rows.set(e.sid,row)}row.details.push(...details);
@@ -5542,7 +5567,7 @@ function emciaRenderDailyPayments(){
   const sid=esc(JSON.stringify(row.sid));
   const payment=gids.length>1?'<select id="daily-pay-'+esc(row.sid)+'" aria-label="'+('فوج الأداء')+'">'+gids.map(gid=>'<option value="'+esc(gid)+'">'+esc(by(db.g,gid)?.n||gid)+'</option>').join('')+'</select>':'';
   const payArg=gids.length>1?'document.getElementById('+esc(JSON.stringify('daily-pay-'+row.sid))+').value':esc(JSON.stringify(gids[0]));
-  return '<tr><td>'+esc(row.first)+'</td><td class="emcia-sticky-identity">'+esc(objName(row.student))+(row.present?'<br><small>'+('حاضر')+'</small>':'')+'</td><td>'+row.sessions.map(s=>'<div class="emcia-daily-payment-session">'+esc(by(db.g,s.gid)?.n||'')+'<br><bdi>'+esc(s.start)+'–'+esc(s.end)+'</bdi></div>').join('')+'</td><td>'+row.details.map(x=>esc(by(db.g,x.gid)?.n||'')+' · '+esc(x.month)+' · '+(x.previous?'متأخرات سابقة':x.paid>0?'أداء جزئي':'غير مؤدى')+'<br>'+('المستحق')+': '+money(x.due)+' / '+('المؤدى')+': '+money(x.paid)+' / '+('المتبقي')+': '+money(x.remaining)).join('<hr>')+'</td><td><b>'+money(row.remaining)+'</b></td><td>'+payment+'<div class="actions"><button onclick="emciaDailyPay('+sid+','+payArg+')">'+('تسجيل الأداء')+'</button><button '+(reminder||!ready||date!==emciaLocalDay()||emciaDailyReminderBusy.has(row.sid)?'disabled':'')+' onclick="emciaMarkDailyReminder('+sid+')">'+(reminder?'تم التذكير':emciaDailyReminderBusy.has(row.sid)?'جار الحفظ…':!ready?'جار التحقق…':'تم التذكير')+'</button></div>'+(reminder?'<small>'+esc(reminder.actor_name)+' · '+esc(time(reminder.created_at))+'</small>':'')+'</td></tr>';
+  return '<tr><td>'+esc(row.first)+'</td><td class="emcia-sticky-identity">'+esc(objName(row.student))+(row.present?'<br><small>'+('حاضر')+'</small>':'')+'</td><td>'+row.sessions.map(s=>'<div class="emcia-daily-payment-session">'+esc(by(db.g,s.gid)?.n||'')+'<br><bdi>'+esc(s.start)+'–'+esc(s.end)+'</bdi></div>').join('')+'</td><td>'+row.details.map(x=>esc(by(db.g,x.gid)?.n||'')+' · '+esc(x.month)+' · الاستحقاق <bdi>'+esc(x.dueDate)+'</bdi> · '+(x.previous?'متأخرات سابقة':x.paid>0?'أداء جزئي':'غير مؤدى')+'<br>'+('المستحق')+': '+money(x.due)+' / '+('المؤدى')+': '+money(x.paid)+' / '+('المتبقي')+': '+money(x.remaining)).join('<hr>')+'</td><td><b>'+money(row.remaining)+'</b></td><td>'+payment+'<div class="actions"><button onclick="emciaDailyPay('+sid+','+payArg+')">'+('تسجيل الأداء')+'</button><button '+(reminder||!ready||date!==emciaLocalDay()||emciaDailyReminderBusy.has(row.sid)?'disabled':'')+' onclick="emciaMarkDailyReminder('+sid+')">'+(reminder?'تم التذكير':emciaDailyReminderBusy.has(row.sid)?'جار الحفظ…':!ready?'جار التحقق…':'تم التذكير')+'</button></div>'+(reminder?'<small>'+esc(reminder.actor_name)+' · '+esc(time(reminder.created_at))+'</small>':'')+'</td></tr>';
  }).join('')+'</tbody></table></div>':'<p class="muted">'+('لا توجد مستحقات شهرية مطابقة للاختيارات لدى متعلمي اليوم.')+'</p>');
 }
 setInterval(()=>{if(document.querySelector('#daily.page.active'))emciaLoadDailyReminders(window.dailyDate||emciaLocalDay(),true)},15000);
@@ -6243,7 +6268,8 @@ function monthRange(start,end){
 }
 // Read-only administrative alerts reuse the same dues/payment rules as arrears().
 function emciaPendingAlertCount(){
- return emciaArrearsAccounts().filter(r=>r.mode==="monthly"&&r.debt>0&&by(db.s,r.sid)&&by(db.g,r.gid)).length;
+ const day=emciaLocalDay();
+ return emciaArrearsAccounts().filter(r=>r.mode==="monthly"&&r.debt>0&&by(db.s,r.sid)&&by(db.g,r.gid)&&r.details.some(x=>x.rem>0.005&&emciaAlertDueDate(enrollmentFor(r.sid,r.gid,x.mm),x.mm,day)<=day)).length;
 }
 window.emciaUpdateAlertCounter=function(){
  const badge=document.getElementById('emcia-alert-count');
@@ -6368,7 +6394,8 @@ function emciaAdministrativeAlerts(){
     if(typeSelect.value==='partial'&&category!=='partial')return;
     if(typeSelect.value==='unpaid'&&category!=='unpaid')return;
     if(typeSelect.value==='old'&&mm>=current)return;
-    const deadline=account.mode==="monthly"?emciaMonthlyDate(enrollmentFor(account.sid,account.gid,mm),mm):mm;
+    const deadline=account.mode==="monthly"?emciaAlertDueDate(enrollmentFor(account.sid,account.gid,mm),mm):mm;
+    if(account.mode==="monthly"&&deadline>emciaLocalDay())return;
     items.push({deadline,student:objName(student),group:group.n||'—',remaining,month:mm,category});
    });
   });
