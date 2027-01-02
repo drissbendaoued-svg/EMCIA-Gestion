@@ -5,7 +5,7 @@
 <title>EMCIA Gestion</title>
 <script src="./emcia-translations.js"></script>
 <script src="./emcia-i18n.js"></script>
-<meta name="emcia-release" content="2027.01.02.09">
+<meta name="emcia-release" content="2027.01.02.10">
 <meta name="application-name" content="EMCIA Gestion">
 <meta name="apple-mobile-web-app-title" content="EMCIA Gestion">
 <meta name="theme-color" content="#102a43">
@@ -858,7 +858,7 @@ main .page:not(#workspace):not(#home) textarea:focus-visible{outline:2px solid #
 <summary id="emcia-sync-indicator" data-sync-state="pending" aria-label="حالة الاتصال والمزامنة"><span aria-hidden="true"></span></summary>
 <div id="emcia-cloud-detail" aria-hidden="true"></div>
 </details>
-<button type="button" data-emcia-untranslated id="emcia-release" dir="ltr">2027.01.02.09</button>
+<button type="button" data-emcia-untranslated id="emcia-release" dir="ltr">2027.01.02.10</button>
 <span id="emcia-cloud-status" class="emcia-visually-hidden" role="status" aria-live="polite"></span>
 </div>
 </header>
@@ -1153,6 +1153,7 @@ function reconcileData(month){
    d.lines.push({id:key+':'+x.id,title,mode,method:x.method||'',amount:['x','tp','adj','directorLedger'].includes(key)?-amt:amt,actor:receipt?deskWho(x.deskCreator):'',ref:x.paymentRef||'',month:x.month||'',note:x.note||''});
   }
  }
+ for(const x of qcMovements())if(x.date.startsWith(month+"-"))get(x.date).lines.push({id:"change:"+x.id,title:(x.a>0?"صرف في العهدة · ":"إرجاع الصرف · ")+name(db.s,x.sid),method:"cash",mode:"cash",amount:tpCents(x.a),actor:deskWho(x.who)});
  for(const d of Object.values(days)){
   d.shifts.sort((a,b)=>a.type.localeCompare(b.type));
   d.open??=d.shifts[0]?.openingCash;
@@ -1233,6 +1234,7 @@ async function reconcilePage(period=emciaLocalDay()){
   };
  }
  if(changed)html+='<p class="rc-warn">تغيّرت البيانات بعد الاعتماد. أعد فتح الفترة لمراجعتها.</p>';
+ if(qcPending().some(p=>p.date.startsWith(period)&&!p.quick.release))blockers.push("توجد عمليات تحصيل سريع معلقة.");
  if(!closed&&blockers.length)html+='<p class="rc-warn">'+blockers.join(' ')+'</p>';
  const locked=!monthly&&monthClosed;
  if(locked)html+='<p>الشهر معتمد. يلزم إعادة فتحه قبل تعديل المطابقة.</p>';
@@ -1363,7 +1365,7 @@ function emciaReceiptDates(p,kind,allocations){
 }
 function emciaReviewRows(){
  return [...db.p.map(p=>({p,kind:"monthly"})),...db.sp.map(p=>({p,kind:"session"}))]
- .filter(x=>x.p&&!x.p.voidedAt&&!x.p.cancelledAt)
+ .filter(x=>x.p&&(!x.p.quick||x.p.receiptNo)&&!x.p.voidedAt&&!x.p.cancelledAt)
  .map(x=>{let p=x.p,month=(p.receiptMonth||(p.date||"").slice(0,7)||"");let allocations=x.kind==="session"?[]:paymentAllocations(p);let types=[...new Set(allocations.map(a=>a.month<month?"دين سابق":a.month>month?"تسبيق":"أداء الشهر"))];if(x.kind==="session")types=["بالحصة"];return {...x,dates:emciaReceiptDates(p,x.kind,allocations),month,teacher:by(db.g,p.gid)?.tid||"",types,allocations,amount:Number(p.netAfterRefund??p.a)||0,fingerprint:JSON.stringify([x.kind,p.id,p.sid,p.gid,p.date,p.receiptMonth,p.receiptNo,p.a,p.netAfterRefund,p.allocMonth,p.type,p.allocations,p.voidedAt,p.cancelledAt,...(p.receiptDueDates?[p.receiptDueDates]:[])])}})
 }
 function emciaFinanceReviewPlaceholder(){
@@ -1383,7 +1385,7 @@ function emciaFinanceReviewPlaceholder(){
  const teachers=db.t.map(t=>({id:t.id,n:objName(t)})),groups=db.g.filter(g=>!tid||g.tid===tid).map(g=>({id:g.id,n:objName(g)}));
  const select=(id,items,value,label)=>'<select id="'+id+'" onchange="emciaReviewFilter()"><option value="">'+label+'</option>'+items.map(x=>'<option value="'+emciaReviewEsc(x.id)+'" '+(value===x.id?'selected':'')+'>'+emciaReviewEsc(x.n)+'</option>').join("")+'</select>';
  const stat=x=>({confirmed:"مؤكد",changed:"إعادة مراجعة",pending:"غير مراجع",returned:"أُرجع للتصحيح",corrected:"جاهز للإرسال",resubmitted:"أعيد للمراجعة"})[status(x)]||"غير مراجع";
- el.innerHTML='<div class="card emcia-review-panel"><h3>مراجعة التواصيل</h3><p class="muted">للمراجعة والتأكيد فقط. التصحيحات المالية تتم حصرياً من سجل الأداء والتسبيق؛ والتأكيد لا يغير المقبوضات أو مستحقات الأساتذة.</p>'+
+ el.innerHTML=qcStrip()+'<div class="card emcia-review-panel"><h3>مراجعة التواصيل</h3><p class="muted">للمراجعة والتأكيد فقط. التصحيحات المالية تتم حصرياً من سجل الأداء والتسبيق؛ والتأكيد لا يغير المقبوضات أو مستحقات الأساتذة.</p>'+
  '<div class="emcia-review-summary"><div data-fin-tone="blue"><b>'+rows.length+'</b><small>التواصيل</small></div><div data-fin-tone="green"><b>'+confirmed+'</b><small>المؤكدة</small></div><div data-fin-tone="orange"><b>'+pending+'</b><small>غير المراجعة</small></div><div data-fin-tone="red"><b>'+changed+'</b><small>إعادة مراجعة</small></div></div>'+
  '<p style="font-weight:700">تصحيحات أرسلتها الكاتبة للمراجعة: <span style="background:#d97706;color:#fff;border-radius:18px;padding:2px 10px">'+resubmittedCount+'</span></p>'+
  '<p class="emcia-review-total">مجموع المقبوضات المعروضة: <b>'+money(total)+'</b></p>'+
@@ -1773,7 +1775,7 @@ function emciaFinanceOperationsPlaceholder(){
 
  const payroll=officePayroll(comparison);
  const card=(title,value,note,kind="")=>'<div class="card emcia-flow-card '+kind+'" style="flex:1;min-width:175px;margin:0"><div class="muted">'+title+'</div><h3>'+(value==='—'?'—':money(value))+'</h3><small class="muted">'+note+'</small></div>';
- el.innerHTML='<style id="emcia-finance-flow-style">#financeoperations .emcia-flow-card{border-top:3px solid #d8e1ec}#financeoperations .emcia-flow-income{border-top-color:#26866b}#financeoperations .emcia-flow-expense{border-top-color:#b47b49}#financeoperations .emcia-finance-totals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:16px}#financeoperations .emcia-finance-totals .card{margin:0}#financeoperations .emcia-flow-balance{background:#153650!important;color:#fff;border-color:#153650}#financeoperations .emcia-finance-totals .emcia-finance-amount{display:block;margin-top:4px;font-size:clamp(16px,4vw,25px);font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}#financeoperations .emcia-flow-balance .emcia-finance-amount{color:#fff!important}#financeoperations .emcia-flow-section{margin:16px 0 8px;font-size:1.05rem}</style>'+
+ el.innerHTML=qcStrip()+'<style id="emcia-finance-flow-style">#financeoperations .emcia-flow-card{border-top:3px solid #d8e1ec}#financeoperations .emcia-flow-income{border-top-color:#26866b}#financeoperations .emcia-flow-expense{border-top-color:#b47b49}#financeoperations .emcia-finance-totals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:16px}#financeoperations .emcia-finance-totals .card{margin:0}#financeoperations .emcia-flow-balance{background:#153650!important;color:#fff;border-color:#153650}#financeoperations .emcia-finance-totals .emcia-finance-amount{display:block;margin-top:4px;font-size:clamp(16px,4vw,25px);font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}#financeoperations .emcia-flow-balance .emcia-finance-amount{color:#fff!important}#financeoperations .emcia-flow-section{margin:16px 0 8px;font-size:1.05rem}</style>'+
  '<div class="card"><h3>شاشة المتابعة</h3><p class="muted">تشمل الميزانية أجور الشهر كاملة ولو دُفعت في شهر آخر. تظهر المدفوعات في حركة السيولة بتاريخ الصرف الفعلي.</p><div class="row"><div><label>الشهر</label><input type="month" id="emciaOperationsMonthInput" value="'+esc(m)+'" onchange="window.emciaOperationsMonth=this.value;emciaFinanceOperationsPlaceholder()"></div></div></div>'+
  officePanel(comparison)+tpRoundCard(comparison)+'<div class="card"><h3>أداء أجور الأساتذة عن '+esc(m)+'</h3><p>المستحق '+money(payroll.cost/100)+' · المؤدى بما فيه التسبيق المخصوم '+money(payroll.covered/100)+' · المتبقي '+money(payroll.due/100)+'</p><p>خرج من الصندوق خلال هذا الشهر '+money(teacherPaid)+' عن جميع أشهر الاستحقاق.</p><button onclick="officeOpen(1);document.querySelectorAll(\'#officeDetail h4\')[2].scrollIntoView()">تفاصيل الأجور وتواريخ الأداء</button></div>'+financeBridge(comparison)+
  '<h3 class="emcia-flow-section">المداخيل</h3><div class="row" style="gap:10px;align-items:stretch">'+card("مقبوضات المتعلمين",cash,"الأداءات الدراسية والمداخيل الإضافية المرتبطة بالمتعلمين","emcia-flow-income")+card("مداخيل أخرى",other,"مداخيل غير مرتبطة بمتعلم","emcia-flow-income")+'</div>'+
@@ -1843,7 +1845,7 @@ function removeObj(kind,id){
  if(used){if(confirm("لهذا السجل معاملات مرتبطة. سيتم جعله غير نشط بدل الحذف. هل تتابع؟")){o.active=false;save();render(document.querySelector(".page.active").id)}} 
  else if(confirm("تأكيد الحذف؟")){db[kind]=db[kind].filter(x=>x.id!==id);save();render(document.querySelector(".page.active").id)}
 }
-function delTx(arr,id){if(confirm("حذف هذه العملية المالية؟ ستعاد الحسابات تلقائياً.")){const record=by(db[arr],id);db[arr]=db[arr].filter(x=>x.id!==id);save();if((arr==='x'||arr==='oi')&&record)window.EMCIA_CLOUD_SYNC?.saveCash(arr,'delete',record);render(document.querySelector(".page.active").id)}}
+function delTx(arr,id){if(arr==="p"&&by(db.p,id)?.quick)return alert("راجع سجل التحصيل السريع قبل أي تصحيح");if(confirm("حذف هذه العملية المالية؟ ستعاد الحسابات تلقائياً.")){const record=by(db[arr],id);db[arr]=db[arr].filter(x=>x.id!==id);save();if((arr==='x'||arr==='oi')&&record)window.EMCIA_CLOUD_SYNC?.saveCash(arr,'delete',record);render(document.querySelector(".page.active").id)}}
 
 /* EMCIA Certification — isolated, read-only beneficiary selector (prototype). */
 function certification(){
@@ -3301,7 +3303,7 @@ function shiftRecord(day,type){return db.shifts.find(x=>x.date===day&&x.type===t
 function shiftCashPayments(day,type){
  let rec=shiftRecord(day,type); if(!rec||!rec.openedAt)return [];
  let start=new Date(rec.openedAt).getTime(), end=rec.closedAt?new Date(rec.closedAt).getTime():Infinity;
- return [...db.p,...db.sp].filter(p=>{
+ return [...db.p,...db.sp,...qcMovements()].filter(p=>{
    if((p.method||"cash")!=="cash"||(p.date||"")!==day)return false;
    let ts=p.createdAt?new Date(p.createdAt).getTime():NaN;
    // Legacy/current payments without timestamp cannot be reliably assigned to a shift.
@@ -3310,7 +3312,7 @@ function shiftCashPayments(day,type){
 }
 function shifts(){
  let day=today();
- $("#shifts").innerHTML=`<div class="card">
+ $("#shifts").innerHTML=qcStrip()+`<div class="card">
  <div class="row">
   <div><label>التاريخ</label><input id="shdate" type="date" value="${day}" onchange="shiftRefresh()"></div>
   <div><label>المناوبة</label><select id="shtype" onchange="shiftRefresh()"><option value="morning">المناوبة الصباحية</option><option value="evening">المناوبة المسائية</option></select></div>
@@ -3327,7 +3329,7 @@ function shiftRefresh(){
   <button onclick="openShift()">فتح المناوبة</button></div>`;
   return
  }
- let pays=shiftCashPayments(day,type),cashIn=pays.reduce((s,p)=>s+(+p.a||0),0),count=pays.length;
+ let pays=shiftCashPayments(day,type),cashIn=pays.reduce((s,p)=>s+(+p.a||0),0),count=pays.filter(p=>!p.who&&(!p.quick||p.receiptNo)).length;
  if(!rec.closedAt){
   $("#shiftbody").innerHTML=`<div class="card"><h3>${shiftLabel(type)} — مفتوحة</h3>
   <div class="row"><div><b>العهدة عند الفتح</b><br>${money(rec.openingCash)}</div><div><b>عدد التوصيلات النقدية</b><br>${count}</div><div><b>المقبوضات النقدية</b><br>${money(cashIn)}</div><div><b>المبلغ النظري قبل العزل</b><br>${money(500+cashIn)}</div></div>
@@ -3355,9 +3357,10 @@ function shiftClosePreview(){
 }
 function closeShift(){
  let day=$("#shdate").value||today(),type=$("#shtype").value,rec=shiftRecord(day,type);if(!rec||rec.closedAt)return;
+ if(qcPending().some(p=>p.date<=day&&!p.quick.release))return alert("أتمم التواصيل والصرف أو اطلب استثناءً معللاً من الإدارة قبل الإغلاق.");
  let pays=shiftCashPayments(day,type),cashIn=pays.reduce((s,p)=>s+(+p.a||0),0),actual=+($("#shclosecash").value||0),expected=500+cashIn,diff=actual-expected,note="";
  if(Math.abs(diff)>=0.001){note=(prompt(`يوجد فرق قدره ${money(diff)} عند المطابقة. أدخل ملاحظة توضح الفرق:`,"")||"").trim();if(!note)return alert("يلزم توضيح الفرق قبل إغلاق المناوبة.")}
- Object.assign(rec,{receiptCount:pays.length,cashIn,closingCash:actual,closingDiff:diff,isolated:Math.max(0,actual-500),floatLeft:Math.min(500,actual),note,closedAt:new Date().toISOString()});
+ Object.assign(rec,{receiptCount:pays.filter(p=>!p.who&&(!p.quick||p.receiptNo)).length,cashIn,closingCash:actual,closingDiff:diff,isolated:Math.max(0,actual-500),floatLeft:Math.min(500,actual),note,closedAt:new Date().toISOString()});
  save();alert("تمت مطابقة الصندوق وإغلاق المناوبة.");shiftRefresh()
 }
 
@@ -3437,11 +3440,11 @@ function advancesRefresh(){
  </div>`
 }
 
-function cashPaymentsForDay(day){return [...db.p,...db.sp].filter(p=>(p.date||"")===day&&(p.method||"cash")==="cash")}
+function cashPaymentsForDay(day){return [...db.p,...db.sp,...qcMovements()].filter(p=>(p.date||"")===day&&(p.method||"cash")==="cash")}
 function cashOpeningForDay(day){return db.cash.find(x=>x.date===day)||null}
 function cashbox(){
  let day=today(),rec=cashOpeningForDay(day),cashIn=cashPaymentsForDay(day).reduce((s,p)=>s+(+p.a||0),0),actual=rec?+rec.actual:500;
- $("#cashbox").innerHTML=`<div class="card"><h3>صندوق العهدة</h3>
+ $("#cashbox").innerHTML=qcStrip()+`<div class="card"><h3>صندوق العهدة</h3>
  <p class="muted">العهدة الثابتة للمؤسسة هي <b>${money(500)}</b>، وهي ليست مدخولاً. تحتسب في حركة الصندوق الأداءات النقدية فقط.</p>
  <div class="row">
   <div><label>التاريخ</label><input id="cbdate" type="date" value="${day}" onchange="cashboxRefresh()"></div>
@@ -3451,9 +3454,9 @@ function cashbox(){
  <div id="cbpreview" style="margin-top:12px"></div>
  <button onclick="saveCashOpening()">تأكيد فتح الصندوق</button>
  </div>
- <div class="card"><h3>الحركة النقدية لليوم</h3><div class="row">
+ <div class="card"><h3>الحركة النقدية لليوم</h3><p id="qcCashSummary">${qcCashSummary(day)}</p><div class="row">
   <div><b>العهدة الثابتة</b><br>${money(500)}</div>
-  <div><b>المقبوضات النقدية المسجلة</b><br><span id="cbcashin">${money(cashIn)}</span></div>
+  <div><b>النقد مع حركة الصرف</b><br><span id="cbcashin">${money(cashIn)}</span></div>
   <div><b>تسبيقات وتسويات الأساتذة نقداً</b><br><span id="cbtp">${money(tpCashOut(day))}</span></div>
   <div><b>المبلغ النظري قبل العزل</b><br><span id="cbexpected">${money(500+cashIn-tpCashOut(day))}</span></div>
  </div><p class="muted">التحويلات البنكية والشيكات وطرق الأداء الأخرى لا تدخل في النقد الموجود فعلياً بالصندوق.</p></div>`;
@@ -3462,7 +3465,7 @@ function cashbox(){
 function cashboxRefresh(){
  let day=$("#cbdate").value||today(),rec=cashOpeningForDay(day),cashIn=cashPaymentsForDay(day).reduce((s,p)=>s+(+p.a||0),0);
  $("#cbactual").value=rec?+rec.actual:500;
- $("#cbtp").textContent=money(tpCashOut(day)); $("#cbcashin").textContent=money(cashIn);$("#cbexpected").textContent=money(500+cashIn-tpCashOut(day));cashboxPreview()
+ $("#qcCashSummary").textContent=qcCashSummary(day); $("#cbtp").textContent=money(tpCashOut(day)); $("#cbcashin").textContent=money(cashIn);$("#cbexpected").textContent=money(500+cashIn-tpCashOut(day));cashboxPreview()
 }
 function cashboxPreview(){
  let day=$("#cbdate")?.value||today(),actual=+($("#cbactual")?.value||0),diff=actual-500,rec=cashOpeningForDay(day);
@@ -3764,7 +3767,7 @@ function payments(){
  const availableGroups=db.g.filter(g=>g.active&&db.e.some(e=>e.gid===g.id&&emciaBillingHistory(e)));
  if(gid&&!availableGroups.some(g=>g.id===gid)){gid='';window.pg='';eligible=[]}
 
- $("#payments").innerHTML=`<div class="card"><h3>تسجيل الأداء — التحصيل الفعلي</h3><p class="muted">هذه الواجهة مخصصة فقط للمبالغ التي قبضتها المؤسسة فعلياً من المتعلم.</p><div class="row"><div><label for="paymentEntryMode">نوع الأداء</label><select id="paymentEntryMode" onchange="emciaChangePaymentMode(this.value)"><option value="monthly">واجبات الدراسة</option><option value="extra" ${mode==="extra"?"selected":""}>المداخيل الإضافية للمتعلم</option></select></div></div>
+ $("#payments").innerHTML=qcStrip(true)+`<div class="card"><h3>تسجيل الأداء — التحصيل الفعلي</h3><p class="muted">هذه الواجهة مخصصة فقط للمبالغ التي قبضتها المؤسسة فعلياً من المتعلم.</p><div class="row"><div><label for="paymentEntryMode">نوع الأداء</label><select id="paymentEntryMode" onchange="emciaChangePaymentMode(this.value)"><option value="monthly">واجبات الدراسة</option><option value="extra" ${mode==="extra"?"selected":""}>المداخيل الإضافية للمتعلم</option></select></div></div>
  ${mode==="extra"?emciaLearnerExtraForm():`<div class="row emcia-payment-pairs"><div id="cashDay"><label>تاريخ اليوم / القبض</label><input id="pd" type="date" value="${today()}"></div><div><label>الفوج</label><select onchange="emciaChangePaymentGroup(this.value)"><option value="">— اختر فوجا —</option>${opts(availableGroups,gid)}</select></div><div><label>المتعلم</label><select id="ps" onchange="emciaSelectPaymentStudent()"><option value="">— اختر متعلما —</option>${opts(eligible)}</select></div><div><label>البحث باسم المتعلم</label><input id="paymentStudentSearch" placeholder="اكتب الاسم" value="${esc(window.emciaPaymentSearch||'')}" autocomplete="off" oninput="emciaFilterPaymentStudents()" style="margin-bottom:6px"></div><div id="regularPaymentBox" style="display:${mode==="session"?"none":"grid"}"><div><label>شهر الاستحقاق</label><input id="pam" type="month" value="${nowMonth()}" onchange="emciaSettlementPanel()"></div><div><label>تاريخ الاستحقاق</label><input type="date" id="pDue" dir="ltr"><button type="button" class="secondary" style="font-size:12px;padding:4px;min-height:28px;margin-top:4px" onclick="const field=this.previousElementSibling;field.value=field.defaultValue">${LANG==='fr'?'Date automatique':LANG==='en'?'Automatic date':'التاريخ التلقائي'}</button></div><div><label>المبلغ المؤدى فعلياً</label><input id="pa" type="number" placeholder="المبلغ المقبوض"></div><div><label>رقم التوصيل</label><input id="preceipt" placeholder="مثال: 125 أو 125/1"></div><div><label for="pty">نوع الأداء</label><select id="pty" onchange="if(this.value==='extra')emciaChangePaymentMode('extra');else toggleCompositePayment()"><option value="payment">أداء شهري</option><option value="partial">أداء جزئي</option><option value="settlement">تسوية</option><option value="composite">أداء مركب</option><option value="arrears">متأخرات</option><option value="extra">المداخيل الإضافية للمتعلم</option></select></div><div><label>طريقة الأداء</label><select id="pmethod" onchange="togglePaymentReference()"><option value="cash" selected>نقداً</option><option value="transfer">تحويل بنكي</option><option value="cheque">شيك</option><option value="other">أخرى</option></select></div><div id="prefWrap" style="display:none"><label>مرجع العملية</label><input id="pref" placeholder="مرجع التحويل / الشيك / العملية"></div><div id="pSettlement" class="card" hidden></div><div id="pcompWrap" style="display:none"><label>توزيع مبلغ التوصيل على الأشهر</label><div id="pcompRows"></div><button type="button" class="secondary" onclick="addCompositeRow()">+ إضافة شهر</button><div id="pcompSummary" class="muted" style="margin-top:8px"></div></div><div><label for="pnote">ملاحظة</label><input id="pnote" placeholder="ملاحظة"></div><button id="paymentSubmit" onclick="addPayment()">تسجيل الأداء</button><div id="paymentReceiptHelp"><h3>إرشادات التوصيل المشترك</h3><p>سجّل حصة كل متعلم فقط، مع لاحقة مختلفة للرقم: 125/1، 125/2. لا تكرر المبلغ الإجمالي.</p></div></div></div><div id="sessionPaymentBox" class="card" style="display:${mode==="session"?"block":"none"}"><h3>دفعات الحصص</h3><p class="muted">سجل مستقل للمبالغ المقبوضة فعلياً. تظهر المقبوضات في التقارير والصندوق، وتُوزّع حصص الأستاذ والمؤسسة بعد إنجاز الحصة وتحصيل مقابلها. المبلغ المسبق يبقى رصيداً للمتعلم.</p><div class="row"><div><label>المبلغ المقبوض</label><input id="spa" type="number" min="0.01" step="0.01"></div><div><label>تاريخ القبض</label><input id="spd" type="date" value="${today()}"></div><div><label>رقم التوصيل</label><input id="spr"></div><div><label>نوع الدفعة</label><select id="spt"><option value="instant">فوري</option><option value="advance">مسبق</option><option value="later">لاحق</option></select></div><div><label>طريقة الأداء</label><select id="spmethod"><option value="cash">نقداً</option><option value="transfer">تحويل بنكي</option><option value="cheque">شيك</option><option value="other">أخرى</option></select></div><div><label>ملاحظة</label><input id="spnote"></div><button type="button" onclick="emciaAddSessionPayment()">حفظ دفعة الحصص</button></div><div id="sessionPaymentSummary" class="muted"></div><div id="sessionPaymentHistory"></div></div><div class="muted">شهر دخول المال إلى الميزانية يُستخرج تلقائياً من تاريخ الأداء الفعلي. شهر الاستحقاق = الشهر الذي يغطيه الأداء. التخفيض النشط لذلك الشهر يُحتسب تلقائياً عند توزيع حصة الأستاذ والمؤسسة.</div>`}</div>
  <div class="card"><h3>سجل الأداءات</h3><div class="row"><div><label for="paymentHistoryMonth">شهر الاستحقاق</label><input id="paymentHistoryMonth" type="month" value="${esc(window.emciaPaymentHistoryMonth??emciaLocalDay().slice(0,7))}" onchange="window.emciaPaymentHistoryMonth=this.value;emciaFilterPaymentHistory()"><button type="button" class="secondary" onclick="window.emciaPaymentHistoryMonth='';document.getElementById('paymentHistoryMonth').value='';emciaFilterPaymentHistory()">جميع الأشهر</button></div><div><label>البحث باسم المتعلم</label><input id="paymentHistorySearch" placeholder="اسم المتعلم" oninput="emciaFilterPaymentHistory()"></div><div><label>الفوج</label><select id="paymentHistoryGroup" onchange="emciaFilterPaymentHistory()"><option value="">جميع الأفواج</option>${opts(db.g,"")}</select></div></div><div style="overflow-x:auto"><table id="unifiedPayments"><tr><th>التاريخ</th><th>المتعلم</th><th>الفوج</th><th>النظام</th><th>المبلغ</th><th>رقم التوصيل</th><th>طريقة الأداء</th><th>الاستحقاق / النوع</th><th>إجراء</th></tr>${emciaUnifiedPaymentRows()}</table></div><p class="muted">دفعات الحصص مدرجة في المقبوضات المالية، وتوزيعها مرتبط بالحصص المنجزة. عدد الدفعات المسجلة بالحصة: ${db.sp.length}.</p></div>`;
  emciaFilterPaymentHistory();
@@ -3805,7 +3808,7 @@ function emciaUnifiedPaymentRows(){
    const amount=allocatedAmountForMonth(p,month);
    return '<span hidden data-amount-month="'+esc(month)+'">'+money(amount)+(amount!==Number(p.a)?'<br><small class="muted">'+esc(tr("إجمالي التوصيل"))+' '+money(p.a)+'</small>':'')+'</span>';
   }).join(""):"";
-  const action=mode==="extra"?'<button onclick="editSimple(\'oi\',\''+p.id+'\')">✏️</button><button class="danger" onclick="delTx(\'oi\',\''+p.id+'\')">🗑️</button>':mode==="session"?'<button title="تعديل دفعة الحصص" onclick="emciaEditSessionPayment(\''+p.id+'\')">✏️</button><button class="danger" title="حذف دفعة الحصص" onclick="emciaDeleteSessionPayment(\''+p.id+'\')">🗑️</button>':'<button onclick="editPayment(\''+p.id+'\')">✏️</button><button class="danger" onclick="delTx(\'p\',\''+p.id+'\')">🗑️</button>';
+  const action=p.quick&&!p.quick.delivered?'<button onclick="qcQueue()">متابعة</button>':mode==="extra"?'<button onclick="editSimple(\'oi\',\''+p.id+'\')">✏️</button><button class="danger" onclick="delTx(\'oi\',\''+p.id+'\')">🗑️</button>':mode==="session"?'<button title="تعديل دفعة الحصص" onclick="emciaEditSessionPayment(\''+p.id+'\')">✏️</button><button class="danger" title="حذف دفعة الحصص" onclick="emciaDeleteSessionPayment(\''+p.id+'\')">🗑️</button>':'<button onclick="editPayment(\''+p.id+'\')">✏️</button><button class="danger" onclick="delTx(\'p\',\''+p.id+'\')">🗑️</button>';
   const category=mode==="extra"?p.cat||"مدخول إضافي":mode==="session"?({instant:"فوري",advance:"مسبق",later:"لاحق"}[p.paymentTiming]||"دفعة حصص"):((p.type==="settlement"?"تسوية — ":"")+(allocations.map(x=>x.month+(allocations.length>1?" · "+money(x.amount):"")).join(" / ")||"—")+(+p.creditAmount>0?" — رصيد للمراجعة: "+money(p.creditAmount):""));
   return '<tr data-months="'+esc(months.join(' '))+'" data-mode="'+mode+'" data-sid="'+esc(p.sid||'')+'" data-gid="'+esc(p.gid||'')+'"><td>'+esc(p.date||p.month||"—")+'</td><td>'+esc(name(db.s,p.sid))+'</td><td>'+esc(groupCompactName(by(db.g,p.gid)))+'</td><td>'+(mode==="extra"?"مدخول إضافي":mode==="session"?"بالحصة":"شهري")+'</td><td>'+receiptAmount+monthAmounts+'</td><td>'+esc(p.receiptNo||"—")+'</td><td>'+esc(mode==="extra"&&!p.method?"—":paymentMethodLabel(p.method))+'</td><td>'+esc(category)+'</td><td class="actions">'+action+'</td></tr>';
  }).join("");
@@ -3901,6 +3904,7 @@ function addPayment(){
  if(!en||en.billingMode==='session')return alert('التسجيل الشهري غير موجود');
  const receiptDueDates=emciaEntryDates();if(!receiptDueDates)return;
  const months=allocations||[{month:am,amount:a}];
+ if(qcPending().some(p=>!p.receiptNo&&p.sid===sid&&p.gid===gid&&months.some(x=>x.month===p.allocMonth)))return alert("يوجد استلام لهذا الشهر. أكمل تحرير التوصيل من التحصيل السريع.");
  if(months.some(x=>!emciaEnrollmentMonth(emciaBillingEnrollment(db.e,sid,gid,x.month),x.month)))return alert('لا يمكن تسجيل استحقاق خارج فترة دراسة المتعلم. راجع تاريخ البداية أو التوقف.');
  if(type==='settlement'){
   const draft=emciaSettlementDraft();if(!draft)return alert('راجع معلومات التسوية');
@@ -3916,6 +3920,7 @@ function addPayment(){
 }
 function editPayment(id){
  const p=by(db.p,id);if(!p)return;
+ if(p.quick&&(!p.quick.delivered||qcOwed(p)))return alert("أكمل التحصيل السريع أولاً");
  if(p.adjustmentId||adjustmentForPayment(id))return alert('هذا الأداء مرتبط بتسوية استثنائية؛ عدله من قسم التسوية الاستثنائية.');
  const t=(ar,fr,en)=>LANG==='fr'?fr:LANG==='en'?en:ar;
  const dialog=document.createElement('dialog'),parts=paymentAllocations(p),composite=p.type==='composite'||parts.length>1;
@@ -3965,6 +3970,7 @@ function editPayment(id){
  const method=f.method.value,paymentRef=method==='cash'?'':f.reference.value;
  const a=f.amount.valueAsNumber,date=f.paid.value,am=months[0].value;
  if(!Number.isFinite(a)||a<=0)return alert('المبلغ غير صحيح');
+ if(p.quick&&(tpCents(a)!==p.quick.fee||method!=="cash"||date!==p.date))return alert("حفاظاً على مطابقة الصرف لا يمكن تغيير مبلغ التحصيل السريع أو تاريخه أو طريقة أدائه هنا.");
  let allocations=null;
  if(composite){
   allocations=parts.map((x,i)=>({...x,month:months[i].value,amount:shares[i].valueAsNumber}));
@@ -5585,6 +5591,137 @@ setInterval(()=>{if(document.querySelector('#daily.page.active'))emciaLoadDailyR
 function emciaDailyDateLabel(date){
  return new Intl.DateTimeFormat(LANG==="fr"?"fr-MA":LANG==="en"?"en-GB":"ar-MA-u-nu-latn",{dateStyle:"full",timeZone:"UTC"}).format(new Date(date+"T12:00:00Z"));
 }
+function qcAll(){return db.p.filter(p=>p.quick&&!p.cancelledAt&&!p.voidedAt)}
+function qcChange(p){return p.quick.tender-(p.quick.fee??tpCents(p.a))}
+function qcOwed(p){return p.quick.returned?0:qcChange(p)}
+function qcPending(){return qcAll().filter(p=>!p.receiptNo||!p.quick.delivered||qcOwed(p)>0)}
+function qcEvent(){return {who:deskActor(),at:new Date().toISOString(),day:emciaLocalDay()}}
+function qcLog(e){return e?esc(deskWho(e.who))+' · '+esc(e.day)+' '+new Date(e.at).toLocaleTimeString('fr-MA',{timeZone:'Africa/Casablanca',hour:'2-digit',minute:'2-digit'}):'—'}
+function qcMovements(){
+ const list=[];
+ for(const p of qcAll()){
+  const c=qcChange(p);if(!c)continue;
+  for(const [event,sign] of [[p.quick.received,1],[p.quick.returned,-1]])if(event)list.push({id:p.id+':'+sign,date:event.day,createdAt:event.at,a:sign*c/100,method:'cash',sid:p.sid,who:event.who});
+ }
+ return list;
+}
+function qcHasAccess(){return emciaIsSecretary()||emciaCanViewManagement()}
+function qcCashSummary(day){
+ const payments=[...db.p,...db.sp].filter(p=>p.date===day&&!p.cancelledAt&&!p.voidedAt&&(p.method||'cash')==='cash');
+ const sum=items=>money(items.reduce((n,p)=>n+tpCents(p.a),0)/100);
+ return 'المقبوضات الموثقة '+sum(payments.filter(p=>p.receiptNo))+' · بانتظار التوصيل '+sum(payments.filter(p=>p.quick&&!p.receiptNo))+' · صافي حركة الصرف '+sum(qcMovements().filter(p=>p.date===day))
+}
+function qcStrip(entry=false){
+ if(!qcHasAccess())return '';
+ const rows=qcPending(),n=rows.filter(p=>!p.receiptNo),change=rows.filter(p=>qcOwed(p)>0);
+ return '<section class="card qcStrip">'+(entry?'<button type="button" onclick="qcOpen()">⚡ التحصيل السريع</button>':'')+
+ '<div class="row"><button style="background:#92400e;color:white" onclick="qcQueue()">بانتظار التحرير · '+n.length+' · '+money(n.reduce((v,p)=>v+tpCents(p.a),0)/100)+'<br>بانتظار التسليم · '+rows.filter(p=>p.receiptNo&&!p.quick.delivered).length+'</button>'+
+ '<button style="background:#922448;color:white" onclick="qcQueue()">الصرف المعلّق · '+change.length+'<br>'+money(change.reduce((v,p)=>v+qcOwed(p),0)/100)+'</button></div><button class="secondary" onclick="qcQueue(true)">سجل التحصيل السريع</button></section>';
+}
+function qcBox(title,html){
+ let b=document.getElementById('qcBox');
+ if(!b){b=document.createElement('dialog');b.id='qcBox';b.dir='rtl';document.body.append(b)}
+ b.innerHTML='<style>#qcBox{width:min(94vw,730px);max-height:90dvh;overflow:auto;box-sizing:border-box;padding:14px;border:0;border-radius:16px;background:Canvas;color:CanvasText}#qcBox::backdrop{background:#08192dbb}#qcBox label{display:block;margin:8px 0}#qcBox :is(input,select){box-sizing:border-box;width:100%}#qcBox article{padding:12px 0;border-bottom:1px solid #8494ab66;line-height:1.9}#qcBox .qcGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(130px,100%),1fr));gap:6px;margin:10px 0}#qcBox button{height:auto;min-height:44px;white-space:normal;overflow-wrap:anywhere}#qcBox small{display:block}#qcBox h3{margin:4px 0}#qcBox [disabled]{opacity:.65}</style><button style="width:auto;float:left" onclick="this.closest(\'dialog\').close()">إغلاق</button><h3>'+title+'</h3><div style="clear:both"></div>'+html;
+ if(!b.open)b.showModal();b.scrollTop=0;return b
+}
+let qcBusy=false,qcSelection='',qcPeriod='',qcDate='';
+function qcOpen(reset=true){
+ if(!qcHasAccess())return;
+ const day=emciaLocalDay();if(reset||qcDate!==day){qcDate=day;qcPeriod=day.slice(0,7);qcSelection=''}
+ const sessions=db.sch.filter(s=>emciaOccurs(s,day)&&by(db.g,s.gid)?.active!==false).sort((a,b)=>a.start.localeCompare(b.start));
+ const opts=sessions.map(s=>'<option value="'+esc(s.id)+'">'+esc(s.start+' · '+by(db.g,s.gid)?.n)+'</option>').join('');
+ const b=qcBox('التحصيل السريع · نقداً','<p>حصص اليوم · '+day+' · الواجبات الشهرية</p><label>الحصة<select id="qcSession"><option value="">'+(opts?'اختر الحصة':'لا توجد حصص اليوم')+'</option>'+opts+'</select></label><label>شهر الاستحقاق<input id="qcMonth" type="month" value="'+qcPeriod+'"></label><div class="qcGrid" id="qcCards"></div><button onclick="qcQueue()">متابعة التواصيل والصرف</button><div role="status" id="qcStatus"></div>');
+ const select=b.querySelector('#qcSession'),month=b.querySelector('#qcMonth');
+ select.value=qcSelection;
+ function draw(){
+  qcSelection=select.value;qcPeriod=month.value;
+  const s=sessions.find(x=>x.id===qcSelection),cards=b.querySelector('#qcCards');cards.replaceChildren();
+  if(!s||!qcPeriod)return;
+  const rows=emciaArrearsAccounts(qcPeriod),list=emciaScheduleLearners(s,day).filter(e=>by(db.s,e.sid)?.active!==false).sort((a,b)=>name(db.s,a.sid).localeCompare(name(db.s,b.sid),'ar'));
+  for(const e of list){
+   const v=qcDue(e,qcPeriod,rows),btn=document.createElement('button');
+   btn.disabled=v<=0;btn.style.background=v>0?'#194f75':'#126047';btn.style.color='white';
+   btn.innerHTML=esc(name(db.s,e.sid))+'<br>'+(v?money(v/100):'لا باقي مستحق');
+   btn.onclick=()=>qcReceive(e,v);cards.append(btn)
+  }
+  if(!list.length)cards.textContent='لا يوجد متعلمون شهريون لهذه الحصة';
+ }
+ select.onchange=month.onchange=draw;draw()
+}
+function qcDue(e,m,rows=emciaArrearsAccounts(m)){
+ const x=rows.find(r=>r.mode==='monthly'&&r.sid===e.sid&&r.gid===e.gid);
+ return x?.details.filter(v=>v.mm===m).reduce((n,v)=>n+Math.max(0,tpCents(v.rem)),0)||0
+}
+function qcReceive(e,due){
+ const student=by(db.s,e.sid),digits=String(student.parent||student.ph||'').replace(/\D/g,'').slice(-4);
+ const title=esc(objName(student))+' · '+esc(by(db.g,e.gid)?.n)+' · '+qcPeriod;
+ const b=qcBox('تأكيد الاستلام','<h2>'+title+'</h2>'+(digits?'آخر أرقام الهاتف · '+digits:'')+'<p>المتبقي '+money(due/100)+'</p><label>الواجب المؤدى<input id="qcFee" type="number" step=".01" min=".01" value="'+due/100+'"></label><label>النقود المتسلّمة<input id="qcTender" type="number" inputmode="decimal" step=".01" min=".01" placeholder="مبلغ آخر"></label><div class="qcGrid">'+[20,50,100,200,'المبلغ المطابق'].map(v=>'<button data-cash="'+v+'">'+v+'</button>').join('')+'</div><h3 id="qcDelta" aria-live="polite"></h3><div class="qcGrid"><button id="qcNow">تأكيد الاستلام</button><button id="qcLater">استلام وتأجيل الصرف</button></div><button id="qcBack">رجوع</button>');
+ const fee=$('#qcFee'),t=$('#qcTender'),now=$('#qcNow'),later=$('#qcLater');
+ function update(){
+  const a=tpCents(fee.value),v=tpCents(t.value),valid=fee.checkValidity()&&t.checkValidity()&&a>0&&a<=due&&v>=a;
+  now.disabled=later.disabled=!valid;later.hidden=!valid||v===a;
+  now.textContent=valid&&v>a?'استلام وتم إرجاع '+money((v-a)/100):'تأكيد الاستلام';
+  $('#qcDelta').textContent=valid?'الصرف '+money((v-a)/100)+' · المتبقي من الواجب '+money((due-a)/100):'أدخل الواجب والنقود المتسلّمة. للأداء الجزئي خفّض الواجب المؤدى.'
+ }
+ fee.oninput=t.oninput=update;b.querySelectorAll('[data-cash]').forEach(btn=>btn.onclick=()=>{t.value=Number(btn.dataset.cash)||fee.value;update()});update();
+ $('#qcBack').onclick=()=>qcOpen(false);
+ function receive(immediate){
+  update();if(now.disabled||qcBusy)return;
+  const a=tpCents(fee.value)/100,tender=tpCents(t.value),sid=e.sid,gid=e.gid,m=qcPeriod,en=enrollmentFor(sid,gid,m);
+  if(qcDate!==emciaLocalDay()||!en||!emciaEnrollmentMonth(en,m)||en.billingMode==='session'||qcDue(e,m)!==due)return alert('تغيّرت المعطيات، أعد فتح التحصيل.');
+  if(qcPending().some(p=>p.sid===sid&&p.gid===gid&&p.allocMonth===m&&!p.receiptNo))return alert('أتمم تحرير التوصيل السابق أولاً');
+  if(!Number.isSafeInteger(tender)||!Number.isSafeInteger(tpCents(a)))return alert('راجع مبلغ الاستلام');
+  const split=paymentSplit(sid,gid,a,m),event=qcEvent();
+  const p={id:uid(),sid,gid,enrollmentId:en.id,a,d:split.teacher,e:split.emcia,date:qcDate,receiptMonth:qcDate.slice(0,7),allocMonth:m,type:tpCents(a)<due?'partial':'payment',method:'cash',receiptNo:'',note:'',paymentRef:'',deskCreator:event.who,createdAt:event.at,discount:split.discount,discountTeacher:split.discountTeacher,discountEmcia:split.discountEmcia,dueAfterDiscount:split.due,quick:{received:event,fee:tpCents(a),tender,returned:immediate&&tender>tpCents(a)?event:null}};
+  qcCommit(p,true)
+ }
+ now.onclick=()=>receive(true);later.onclick=()=>receive(false)
+}
+function qcQueue(history=false){
+ if(!qcHasAccess())return;
+ const list=(history?qcAll():qcPending()).slice().reverse();
+ const b=qcBox(history?'سجل التحصيل السريع':'متابعة التواصيل والصرف','<button onclick="qcOpen()">تحصيل جديد</button><div id="qcList"></div>');
+ if(!list.length)$('#qcList').textContent='لا توجد عمليات';
+ for(const p of list){
+  const q=p.quick,c=qcOwed(p),a=document.createElement('article');
+  a.innerHTML='<strong>'+esc(name(db.s,p.sid))+' · '+esc(by(db.g,p.gid)?.n)+' · '+esc(p.allocMonth)+'</strong><br>الواجب المؤدى '+money(p.a)+' · المتسلّم '+money(q.tender/100)+' · الصرف المعلّق '+money(c/100)+'<small>الاستلام · '+qcLog(q.received)+'</small><small>التوصيل '+esc(p.receiptNo||'غير محرّر')+' · '+qcLog(q.issued)+'</small><small>التسليم · '+qcLog(q.delivered)+'</small>'+(q.returned?'<small>إرجاع '+money(qcChange(p)/100)+' · '+qcLog(q.returned)+'</small>':'')+(q.release?'<small>استثناء الإغلاق · '+esc(q.release.reason)+' · '+qcLog(q.release)+'</small>':'');
+  $('#qcList').append(a);
+  const act=(label,fn)=>{const btn=document.createElement('button');btn.textContent=label;btn.onclick=()=>{if(!qcBusy&&db.p.includes(p))fn()};a.append(btn)};
+  const change=patch=>qcCommit({...p,quick:{...q,...patch}});
+  if(!p.receiptNo){
+   const input=document.createElement('input');input.placeholder='رقم التوصيل';input.maxLength=64;input.autocomplete='off';a.append(input);
+   act('تسجيل رقم التوصيل',()=>{
+    const no=input.value.trim();
+    if(!no||[...db.p,...db.sp].some(x=>String(x.receiptNo||'').trim()===no))return alert('أدخل رقماً غير مستعمل');
+    if(confirm(name(db.s,p.sid)+' · '+money(p.a)+' · توصيل '+no+'؟'))qcCommit({...p,receiptNo:no,quick:{...q,issued:qcEvent()}})
+   })
+  }else if(!q.delivered)act('تأكيد تسليم التوصيل',()=>{if(confirm('تم تسليم التوصيل '+p.receiptNo+' إلى '+name(db.s,p.sid)+'؟'))change({delivered:qcEvent()})});
+  if(c)act('تأكيد إرجاع '+money(c/100),()=>{if(confirm('هل أرجعت فعلاً '+money(c/100)+' إلى '+name(db.s,p.sid)+'؟'))change({returned:qcEvent()})});
+  if(emciaCanViewManagement()&&!q.release&&(!q.delivered||c))act('السماح بالإغلاق مع بقاء التنبيه',()=>{const reason=prompt('سبب السماح بالإغلاق لهذه العملية المعلقة')?.trim();if(reason)change({release:{...qcEvent(),reason}})});
+ }
+}
+async function qcCommit(row,create=false){
+ if(qcBusy||!qcHasAccess())return;
+ const b=$('#qcBox'),sync=window.EMCIA_CLOUD_SYNC;
+ if(!sync?.quick)return alert('التحصيل السريع يتطلب الاتصال بالخادم.');
+ qcBusy=true;b.oncancel=e=>e.preventDefault();b.querySelectorAll('button,input').forEach(x=>x.disabled=true);
+ let committed=false;
+ try{
+  const payments=create?[...db.p,row]:db.p.map(p=>p.id===row.id?row:p);
+  const next=JSON.parse(JSON.stringify({...db,p:payments}));
+  next.reviewEvents=Object.entries(db.receiptReviews||{}).map(([id,r])=>({id,...r}));
+  emciaRepricePayments(next,emciaPaymentSplitCore);
+  await sync.quick(next);committed=true;
+  db.p=next.p;emciaProtectedTextCache=null;localStorage.setItem(KEY,JSON.stringify(db));
+  const page=document.querySelector('.page.active')?.id;
+  if(page)render(page);
+  window.emciaUpdateAlertCounter?.();
+  if(create){qcOpen(false);$('#qcStatus').textContent='تم حفظ استلام '+name(db.s,row.sid)+' · '+money(row.a)}else qcQueue()
+ }catch(err){
+  b.close();alert(committed?'تم الحفظ. حدّث الصفحة لعرض السجل.':'لم يتأكد الحفظ. راجع السجل بعد المزامنة قبل التكرار. '+err.message)
+ }finally{b.oncancel=null;qcBusy=false}
+}
+
 function daily(){
  let date=window.dailyDate||emciaLocalDay(),day=dayAr(date),sessions=db.sch.filter(s=>s.active!==false&&emciaOccurs(s,date)).sort((a,b)=>a.start.localeCompare(b.start));
  let unfinished=sessions.filter(s=>!sessionAttendanceStatus(s,date).done);
@@ -5592,7 +5729,7 @@ function daily(){
  let abs=repeatedAbsences(date);
  let m=date.slice(0,7),debtors=0,debtTotal=0;
  db.e.filter(e=>emciaBillingHistory(e)&&e.start&&e.start.slice(0,7)<=m).forEach(e=>{let debt=monthRange(e.start,m).reduce((z,mm)=>{let due=dueForEnrollmentMonth(e,mm),paid=emciaMonthlyPaid(e.sid,e.gid,mm);return z+Math.max(0,due-paid)},0);if(debt>0){debtors++;debtTotal+=debt}});
- $("#daily").innerHTML=`<div class="card daily-date-row"><label for="emcia-daily-date">التاريخ</label><div class="emcia-daily-date-picker"><time datetime="${date}">${esc(emciaDailyDateLabel(date))}</time><span aria-hidden="true">▾</span><input id="emcia-daily-date" type="date" value="${date}" onchange="window.dailyDate=this.value;daily()"></div></div>
+ $("#daily").innerHTML=qcStrip(true)+`<div class="card daily-date-row"><label for="emcia-daily-date">التاريخ</label><div class="emcia-daily-date-picker"><time datetime="${date}">${esc(emciaDailyDateLabel(date))}</time><span aria-hidden="true">▾</span><input id="emcia-daily-date" type="date" value="${date}" onchange="window.dailyDate=this.value;daily()"></div></div>
  <div class="grid daily-stats-grid"><div class="card"><div class="muted">حصص اليوم</div><div class="kpi">${sessions.length}</div></div><div class="card"><div class="muted">حضور غير مكتمل</div><div class="kpi">${unfinished.length}</div></div><div class="card"><div class="muted">تنبيهات السعة</div><div class="kpi">${capacity.length}</div></div><div class="card"><div class="muted">غياب متكرر هذا الشهر</div><div class="kpi">${abs.length}</div></div><div class="card"><div class="muted">حالات متأخرة في الأداء</div><div class="kpi">${debtors}</div><div class="muted">${money(debtTotal)}</div></div><button type="button" class="card daily-payment-count" id="daily-payment-count-card" onclick="emciaOpenDailyPayments()" aria-controls="daily-payment-panel" title="${('عرض متعلمي حصص اليوم الذين لديهم مستحقات شهرية')}"><div class="muted">${('تنبيهات أداء اليوم')}</div><div class="kpi" id="daily-payment-count-value" aria-live="polite">${emciaDailyPaymentRows(date).length}</div><div class="muted" id="daily-payment-count-total">${money(emciaDailyPaymentRows(date).reduce((sum,row)=>sum+row.remaining,0))}</div></button></div>
  <div class="card"><h3>برنامج اليوم</h3>${sessions.length?`<table class="daily-plan"><tr><th>الوقت</th><th>الفوج</th><th>الأستاذ</th><th>القاعة</th><th>المسجلون</th><th>الحضور</th><th></th></tr>${sessions.map(s=>{let g=by(db.g,s.gid),r=by(db.rooms,roomOnDate(s,date)),st=sessionAttendanceStatus(s,date);return`<tr><td>${s.start}–${s.end}</td><td>${esc(g?g.n:"—")}</td><td>${esc(g?objName(by(db.t,g.tid)):"—")}</td><td>${esc(r?r.n:"—")}</td><td>${st.n}${r?` / ${r.cap}`:""}</td><td><b>${st.label}</b></td><td><button onclick="goAttendance('${date}','${s.gid}','m:${s.id}')">تسجيل الحضور</button></td></tr>`}).join("")}</table>`:"<p class='muted'>لا توجد حصص مبرمجة لهذا اليوم.</p>"}</div>
  ${emciaDailyPaymentPanel(date)}${emciaObligationAlertsHTML(date)}<div class="card"><h3>التنبيهات التشغيلية</h3>${unfinished.length?`<p><b>الحضور:</b> ${unfinished.length} حصة لم يكتمل تسجيل حضورها.</p>`:"<p>✓ تسجيل الحضور مكتمل للحصص المسجلة اليوم.</p>"}${capacity.length?`<p><b>السعة:</b> ${capacity.map(x=>`${esc(x.g.n)} (${x.n}/${x.r.cap} في ${esc(x.r.n)})`).join("، ")}</p>`:"<p>✓ لا يوجد تجاوز لسعة القاعات في حصص اليوم.</p>"}${abs.length?`<p><b>الغياب المتكرر:</b></p><table class="daily-absences"><tr><th>المتعلم</th><th>الفوج</th><th>مرات الغياب هذا الشهر</th></tr>${abs.map(x=>`<tr><td>${esc(objName(x.s))}</td><td>${esc(x.g.n)}</td><td>${x.n}</td></tr>`).join("")}</table>`:"<p>✓ لا توجد حالياً حالات غياب غير مبرر متكرر (3 مرات فأكثر) هذا الشهر.</p>"}<p><b>المتابعة المالية:</b> ${debtors} تسجيل/حالة بها مبالغ متبقية إلى غاية ${m} بإجمالي ${money(debtTotal)}. <button onclick="show('arrears')">فتح المتأخرات</button></p></div>`;emciaRenderDailyPayments();emciaLoadDailyReminders(date);applyLang()
@@ -6309,7 +6446,7 @@ function emciaPendingAlertCount(){
 window.emciaUpdateAlertCounter=function(){
  const badge=document.getElementById('emcia-alert-count');
  if(!badge)return;
- const count=emciaPendingAlertCount()+emciaObligationRows().filter(x=>['overdue','today','soon'].includes(x.status)).length;
+ const count=emciaPendingAlertCount()+qcPending().length+emciaObligationRows().filter(x=>['overdue','today','soon'].includes(x.status)).length;
  badge.textContent=count>99?'99+':String(count);
  badge.style.display='inline-flex';
  badge.title=count+' تنبيهات تستدعي المتابعة';
@@ -6416,6 +6553,7 @@ function emciaAdministrativeAlerts(){
  const go=document.createElement('button');go.type='button';go.textContent='فتح متابعة المتأخرات';go.style.margin='8px';go.onclick=()=>{show('arrears')};
  filters.append(monthLabel,typeLabel,allMonths);
  panel.append(heading,intro);
+ if(qcPending().length)panel.insertAdjacentHTML("beforeend",qcStrip());
  const duplicateSection=document.createElement('div');duplicateSection.id='emcia-duplicate-alerts';duplicateSection.className='card';emciaRenderDuplicateAlerts(duplicateSection);panel.appendChild(duplicateSection);
  const followup=document.createElement('section');followup.className='card';panel.appendChild(followup);
  const arrearsSection=document.createElement('div');arrearsSection.className='card';arrearsSection.innerHTML='<h3><strong>المتأخرات والأداءات الجزئية</strong></h3>';
@@ -7391,6 +7529,15 @@ window.EMCIA_CANCEL_DUPLICATE=async function(collection,paymentId,reason){
  return result;
 };
 window.EMCIA_CLOUD_SYNC={
+ async quick(state){
+  if(!token||!started||blocked||dirty||saving||cashPending)throw Error('تحقق من المزامنة وحدّث الصفحة عند وجود تعارض');
+  saving=true;cashPending++;
+  try{
+   const {op,fin}=splitState(state);
+   await atomicCloudWrite(op,fin);
+  }catch(err){blocked=true;cloudStatus('تعذّر التحقق من التحصيل. أعد تحميل الصفحة.');throw err}
+  finally{saving=false;cashPending--}
+ },
  async closing(p_period,p_action,p_info,p_seq){
   if(!canFinance()||!token)throw Error('يلزم حساب المدير أو المحاسبة.');
   if(p_action!=='read'&&(blocked||saving||dirty||cashPending))throw Error('تحقق من المزامنة قبل الاعتماد.');
