@@ -5,7 +5,7 @@
 <title>EMCIA Gestion</title>
 <script src="./emcia-translations.js"></script>
 <script src="./emcia-i18n.js"></script>
-<meta name="emcia-release" content="2027.01.02.07">
+<meta name="emcia-release" content="2027.01.02.08">
 <meta name="application-name" content="EMCIA Gestion">
 <meta name="apple-mobile-web-app-title" content="EMCIA Gestion">
 <meta name="theme-color" content="#102a43">
@@ -858,7 +858,7 @@ main .page:not(#workspace):not(#home) textarea:focus-visible{outline:2px solid #
 <summary id="emcia-sync-indicator" data-sync-state="pending" aria-label="حالة الاتصال والمزامنة"><span aria-hidden="true"></span></summary>
 <div id="emcia-cloud-detail" aria-hidden="true"></div>
 </details>
-<button type="button" data-emcia-untranslated id="emcia-release" dir="ltr">2027.01.02.07</button>
+<button type="button" data-emcia-untranslated id="emcia-release" dir="ltr">2027.01.02.08</button>
 <span id="emcia-cloud-status" class="emcia-visually-hidden" role="status" aria-live="polite"></span>
 </div>
 </header>
@@ -1777,8 +1777,18 @@ function emciaFinanceOperationsPlaceholder(){
  '<div class="card"><h3>شاشة المتابعة</h3><p class="muted">تشمل الميزانية أجور الشهر كاملة ولو دُفعت في شهر آخر. تظهر المدفوعات في حركة السيولة بتاريخ الصرف الفعلي.</p><div class="row"><div><label>الشهر</label><input type="month" id="emciaOperationsMonthInput" value="'+esc(m)+'" onchange="window.emciaOperationsMonth=this.value;emciaFinanceOperationsPlaceholder()"></div></div></div>'+
  officePanel(comparison)+tpRoundCard(comparison)+'<div class="card"><h3>أداء أجور الأساتذة عن '+esc(m)+'</h3><p>المستحق '+money(payroll.cost/100)+' · المؤدى بما فيه التسبيق المخصوم '+money(payroll.covered/100)+' · المتبقي '+money(payroll.due/100)+'</p><p>خرج من الصندوق خلال هذا الشهر '+money(teacherPaid)+' عن جميع أشهر الاستحقاق.</p><button onclick="officeOpen(1);document.querySelectorAll(\'#officeDetail h4\')[2].scrollIntoView()">تفاصيل الأجور وتواريخ الأداء</button></div>'+financeBridge(comparison)+
  '<h3 class="emcia-flow-section">المداخيل</h3><div class="row" style="gap:10px;align-items:stretch">'+card("مقبوضات المتعلمين",cash,"الأداءات الدراسية والمداخيل الإضافية المرتبطة بالمتعلمين","emcia-flow-income")+card("مداخيل أخرى",other,"مداخيل غير مرتبطة بمتعلم","emcia-flow-income")+'</div>'+
- '<h3 class="emcia-flow-section">تفاصيل المصاريف</h3><div class="row" style="gap:10px;align-items:stretch">'+
- [['المصاريف الثابتة',fixed,'الكراء وأجور المستخدمين والمصاريف الثابتة الأخرى'],['المصاريف المتغيرة',variable,'باقي المصاريف المسجلة'],['أجور الأساتذة عن الشهر',payroll.cost/100,'المؤدى مع التسبيقات المخصومة '+money(payroll.covered/100)+' · المتبقي '+money(payroll.due/100)]].map(([label,value,note],i)=>'<button type="button" class="card emcia-flow-card emcia-flow-expense" style="flex:1;min-width:175px;margin:0;background:#884323;color:white;white-space:normal" onclick="officeOpen(1);document.querySelectorAll(\'#officeDetail h4\')['+i+'].scrollIntoView({block:\'center\'})">'+label+'<bdi dir="ltr" class="emcia-finance-amount">'+money(value)+'</bdi><small style="color:inherit">'+note+'</small></button>').join('')+'</div>'+
+ `<style>
+ #financeoperations .expenseGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(5px,1vw,12px);container-type:inline-size}
+ #financeoperations .expenseGrid button{display:grid!important;grid-template-rows:1fr auto 1fr;align-items:center;justify-items:center;gap:7px;width:100%;min-width:0!important;height:auto!important;margin:0;padding:12px 3px!important;border:0;border-radius:12px;background:var(--tone)!important;color:white!important;line-height:1.45;white-space:normal!important;text-align:center}
+ #financeoperations .expenseGrid button>*{display:block;color:white!important;max-width:100%;font-size:clamp(12px,3.45cqw,16px)!important}
+ #financeoperations .expenseGrid button small{font-size:clamp(11px,3cqw,14px)!important;font-weight:400;align-self:start}
+ #financeoperations .expenseGrid button bdi{font-size:clamp(12px,4cqw,21px)!important;font-weight:800;white-space:nowrap;letter-spacing:0}
+ #financeoperations .paySplit{display:flex;justify-content:space-evenly;flex-wrap:wrap;gap:10px;padding:12px 5px;text-align:center;font-size:14px}
+ #financeoperations .paySplit bdi{display:block;white-space:nowrap;font-weight:bold;font-size:16px}
+ @container (max-width:300px){#financeoperations .expenseGrid button bdi{font-size:10px!important}}
+ </style><h3 class="emcia-flow-section">تفاصيل المصاريف بالدرهم</h3><div class="expenseGrid">`+
+ [['المصاريف الثابتة',fixed,'الكراء والأجور وغيرها','#864222'],['المصاريف المتغيرة',variable,'باقي المصاريف','#84405b'],['أجور الأساتذة',payroll.cost/100,'عن شهر الاستحقاق','#234f78']].map(([label,value,note,tone],i)=>'<button type="button" style="--tone:'+tone+'" onclick="officeOpen(1);document.querySelectorAll(\'#officeDetail h4\')['+i+'].scrollIntoView({block:\'center\'})"><span>'+label+'</span><bdi dir="ltr">'+Number(value).toFixed(2)+'</bdi><small>'+note+'</small></button>').join('')+'</div>'+
+ '<div class="paySplit"><span>المؤدى للأساتذة مع التسبيقات المخصومة<bdi dir="ltr">'+money(payroll.covered/100)+'</bdi></span><span>المتبقي للأساتذة<bdi dir="ltr">'+money(payroll.due/100)+'</bdi></span></div>'+
  '<h3 class="emcia-flow-section">مستحقات الأساتذة حسب شهر الاستحقاق</h3>'+card("المستحق المحسوب قبل تعديلات التسوية",gross,"حصة الشهر "+money(gross-late)+" + حصة المتأخرات "+money(late),"emcia-flow-expense")+
  (pendingTeachers.length?'<p class="muted">قيد التسوية: '+pendingTeachers.map(t=>esc(objName(t))).join('، ')+'</p>':'')+
  '<h3>حركة السيولة الفعلية</h3><div class="emcia-finance-totals">'+
