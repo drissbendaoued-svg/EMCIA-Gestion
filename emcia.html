@@ -5,7 +5,7 @@
 <title>EMCIA Gestion</title>
 <script src="./emcia-translations.js"></script>
 <script src="./emcia-i18n.js"></script>
-<meta name="emcia-release" content="2027.01.02.10">
+<meta name="emcia-release" content="2027.01.02.11">
 <meta name="application-name" content="EMCIA Gestion">
 <meta name="apple-mobile-web-app-title" content="EMCIA Gestion">
 <meta name="theme-color" content="#102a43">
@@ -858,7 +858,7 @@ main .page:not(#workspace):not(#home) textarea:focus-visible{outline:2px solid #
 <summary id="emcia-sync-indicator" data-sync-state="pending" aria-label="حالة الاتصال والمزامنة"><span aria-hidden="true"></span></summary>
 <div id="emcia-cloud-detail" aria-hidden="true"></div>
 </details>
-<button type="button" data-emcia-untranslated id="emcia-release" dir="ltr">2027.01.02.10</button>
+<button type="button" data-emcia-untranslated id="emcia-release" dir="ltr">2027.01.02.11</button>
 <span id="emcia-cloud-status" class="emcia-visually-hidden" role="status" aria-live="polite"></span>
 </div>
 </header>
@@ -5641,7 +5641,8 @@ function qcOpen(reset=true){
   for(const e of list){
    const v=qcDue(e,qcPeriod,rows),btn=document.createElement('button');
    btn.disabled=v<=0;btn.style.background=v>0?'#194f75':'#126047';btn.style.color='white';
-   btn.innerHTML=esc(name(db.s,e.sid))+'<br>'+(v?money(v/100):'لا باقي مستحق');
+   const line=rows.find(r=>r.mode==='monthly'&&r.sid===e.sid&&r.gid===e.gid)?.details.find(x=>x.mm===qcPeriod);
+   btn.innerHTML=esc(name(db.s,e.sid))+'<br>'+(v?money(v/100):line&&tpCents(line.paid)>0?'مؤدى':'لا واجب مسجّل');
    btn.onclick=()=>qcReceive(e,v);cards.append(btn)
   }
   if(!list.length)cards.textContent='لا يوجد متعلمون شهريون لهذه الحصة';
