@@ -5,7 +5,7 @@
 <title>EMCIA Gestion</title>
 <script src="./emcia-translations.js"></script>
 <script src="./emcia-i18n.js"></script>
-<meta name="emcia-release" content="2027.01.02.01">
+<meta name="emcia-release" content="2027.01.02.02">
 <meta name="application-name" content="EMCIA Gestion">
 <meta name="apple-mobile-web-app-title" content="EMCIA Gestion">
 <meta name="theme-color" content="#102a43">
@@ -858,7 +858,7 @@ main .page:not(#workspace):not(#home) textarea:focus-visible{outline:2px solid #
 <summary id="emcia-sync-indicator" data-sync-state="pending" aria-label="حالة الاتصال والمزامنة"><span aria-hidden="true"></span></summary>
 <div id="emcia-cloud-detail" aria-hidden="true"></div>
 </details>
-<button type="button" data-emcia-untranslated id="emcia-release" dir="ltr">2027.01.02.01</button>
+<button type="button" data-emcia-untranslated id="emcia-release" dir="ltr">2027.01.02.02</button>
 <span id="emcia-cloud-status" class="emcia-visually-hidden" role="status" aria-live="polite"></span>
 </div>
 </header>
@@ -1578,13 +1578,13 @@ function officeSummary(f){
  const m=f.m,d=officeDebt(m),c=tpCents;
  const savings=db.sv.filter(x=>emciaAccountingMonth(x)===m);
  const fund=k=>savings.filter(x=>x.fund===k).reduce((s,x)=>s+c(x.a),0);
- const summer=fund('low'),equipment=fund('dev'),income=c(f.cash+f.other),running=c(f.fixed+f.variable);
- const balance=income-running-c(f.teacherPaid)-d.bought+c(f.releasedAdvances)-c(f.advances);
+ const summer=fund('low'),equipment=fund('dev'),income=c(f.cash+f.other),running=c(f.fixed)+c(f.variable)+c(f.teacherPaid);
+ const balance=income-running-d.bought+c(f.releasedAdvances)-c(f.advances);
  return {m,d,income,running,balance,summer,equipment,surplus:balance-summer-equipment,savings};
 }
 function officePanel(f){
  const s=officeSummary(f),{m,d}=s;
- const cards=[['مجموع المداخيل',s.income,'#086653','المقبوضات الفعلية'],['مجموع المصاريف',s.running,'#934021','الثابتة والمتغيرة'],['ديون المدير',d.due,'#8a3254','المتبقي إلى نهاية الشهر'],['الباقي',s.balance,'#145283','قبل التخصيص'],['مصاريف الصيف',s.summer,'#6c4b14','احتياطي الركود'],['التجهيز',s.equipment,'#614584','التجهيز والإصلاح'],['الباقي بعد الادخار والتجهيز',s.surplus,s.surplus<0?'#992f32':'#075360',s.surplus<0?'عجز الشهر':'فائض الشهر']];
+ const cards=[['مجموع المداخيل',s.income,'#086653','المقبوضات الفعلية'],['مجموع المصاريف',s.running,'#934021','الثابتة والمتغيرة وأجور الأساتذة'],['ديون المدير',d.due,'#8a3254','المتبقي إلى نهاية الشهر'],['الباقي',s.balance,'#145283','قبل التخصيص'],['مصاريف الصيف',s.summer,'#6c4b14','احتياطي الركود'],['التجهيز',s.equipment,'#614584','التجهيز والإصلاح'],['الباقي بعد الادخار والتجهيز',s.surplus,s.surplus<0?'#992f32':'#075360',s.surplus<0?'عجز الشهر':'فائض الشهر']];
  return `<style>#officeTiles{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:7px;margin:12px 0;container-type:inline-size}#financeoperations #officeTiles button{background:var(--tile)!important;color:white!important;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:7px;white-space:normal;min-width:0;padding:11px 4px;border:0;border-radius:11px;line-height:1.4;font-size:14px;overflow-wrap:anywhere}#officeTiles button[aria-pressed=true]{outline:3px solid #52b6d3;outline-offset:1px}#officeTiles bdi{font-weight:800;font-size:clamp(13px,1.45cqw,19px)}#financeoperations #officeTiles small{color:white!important;font-size:11px!important}#officeDetail .officeRows{overflow:auto;max-height:50vh}#officeDetail th,#officeDetail td{width:auto}#officeDetail .officeRows th{position:sticky;top:0;background:#173959;color:white}#officeDetail form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(165px,100%),1fr));gap:10px;align-items:end}#officeDetail input,#officeDetail select{width:100%;min-width:0}@media(max-width:1050px){#officeTiles{grid-template-columns:repeat(4,minmax(0,1fr))}}@media(max-width:650px){#officeTiles{grid-template-columns:repeat(3,minmax(0,1fr))}#officeTiles button:last-child{grid-column:1/-1}}</style>
  <div id="officeTiles">${cards.map(([title,value,color,sub],i)=>'<button type="button" style="--tile:'+color+'" aria-pressed="false" onclick="officeOpen('+i+')">'+title+'<bdi dir="ltr">'+money(value/100)+'</bdi><small>'+sub+'</small></button>').join('')}</div>
  <div id="officeDetail" aria-live="polite"></div>`;
@@ -1597,14 +1597,14 @@ function officeOpen(i){
  if(i<0){target.replaceChildren();return}
  const table=(heads,rows)=>rows.length?'<div class="officeRows"><table><thead><tr>'+heads.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>':'<p>لا توجد عمليات.</p>';
  const lines=rows=>table(['البيان','المبلغ بالدرهم'],rows.map(([k,v])=>[k,F(v)]));
- const balance=[['المداخيل',s.income],['المصاريف الثابتة والمتغيرة',-s.running],['تسبيقات الأساتذة المصروفة',-c(f.advancePaid)],['تسويات الأساتذة المصروفة',-c(f.teacherPaid-f.advancePaid)],['مشتريات المدير من ماله الخاص خلال الشهر',-d.bought],['تسبيقات المتعلمين السابقة لهذا الشهر',c(f.releasedAdvances)],['تسبيقات محجوزة للأشهر المقبلة',-c(f.advances)],['<b>الباقي</b>',s.balance]];
+ const balance=[['المداخيل',s.income],['مجموع المصاريف بما فيها أجور الأساتذة',-s.running],['مشتريات المدير من ماله الخاص خلال الشهر',-d.bought],['تسبيقات المتعلمين السابقة لهذا الشهر',c(f.releasedAdvances)],['تسبيقات محجوزة للأشهر المقبلة',-c(f.advances)],['<b>الباقي</b>',s.balance]];
  let html='';
  if(i===0){
   const rows=[...db.p,...db.sp].filter(x=>!x.voidedAt&&!x.cancelledAt&&(x.receiptMonth||x.date?.slice(0,7))===m).map(x=>[E(x.date),E(name(db.s,x.sid)),E(x.receiptNo),F(c(x.netAfterRefund??x.a))]);
   for(const x of db.oi.filter(x=>emciaAccountingMonth(x)===m))rows.push([E(x.date||x.month),E(x.cat||'مدخول إضافي')+' '+E(x.note),E(x.receiptNo),F(c(x.a))]);
   html=lines([['مقبوضات المتعلمين',c(f.cash)],['مداخيل أخرى',c(f.other)],['المجموع',s.income]])+table(['التاريخ','المتعلم أو البيان','التوصيل','المبلغ'],rows.sort((a,b)=>a[0].localeCompare(b[0])));
  }else if(i===1){
-  html=lines([['المصاريف الثابتة',c(f.fixed)],['المصاريف المتغيرة',c(f.variable)],['المجموع',s.running]]);
+  html=lines([['المصاريف الثابتة',c(f.fixed)],['المصاريف المتغيرة',c(f.variable)],['أداء أجور الأساتذة',c(f.teacherPaid)],['المجموع',s.running]]);
   for(const fixed of [true,false])html+='<h4>'+(fixed?'الثابتة':'المتغيرة')+'</h4>'+table(['التاريخ','الصنف','الملاحظة','المبلغ'],db.x.filter(x=>emciaAccountingMonth(x)===m&&(x.type==='fixed')===fixed).map(x=>[E(x.date||x.month),E(x.cat),E(x.note),F(c(x.a))]));
  }else if(i===2){
   const end=emciaMonthEnd(m)<emciaLocalDay()?emciaMonthEnd(m):emciaLocalDay();
@@ -1614,11 +1614,12 @@ function officeOpen(i){
   '<h4>السجل إلى نهاية الشهر المختار</h4>'+table(['التاريخ','العملية','البيان','المبلغ','المُدخل'],d.entries.slice().reverse().map(x=>[E(x.date),x.kind==='buy'?'شراء':'تسديد · '+E(tpMethodName(x.method)),E(x.note),F(c(x.a)),E(deskWho(x.creator))]));
  }else if(i===3||i===6){
   html=lines(i===3?balance:[...balance,['مصاريف الصيف',-s.summer],['التجهيز',-s.equipment],['<b>الفائض بعد التخصيص</b>',s.surplus]])+'<p>هذا رصيد الشهر بعد تسوية التسبيقات. لا يُخصم الدين المرحّل مجدداً. تُحتسب أداءات الأساتذة حسب تاريخ الصرف.</p>';
-  if(i===3)html+=table(['التاريخ','الأستاذ','العملية','المبلغ'],db.tp.filter(x=>!x.cancelledAt&&x.date?.slice(0,7)===m&&+x.amount>0).map(x=>[E(x.date),E(name(db.t,x.tid)),x.kind==='advance'?'تسبيق':'تسوية',F(c(x.amount))]));
+
  }else{
   const k=i===4?'low':'dev';
   html=lines([['تخصيص الشهر',i===4?s.summer:s.equipment],['مجموع التخصيصات حتى هذا الشهر',db.sv.filter(x=>x.fund===k&&emciaAccountingMonth(x)<=m).reduce((n,x)=>n+c(x.a),0)]])+table(['الشهر','التخصيص','المبلغ'],s.savings.filter(x=>x.fund===k).map((x,j)=>[E(m),j+1,F(c(x.a))]))+'<button id="officeAllocate">إضافة تخصيص</button>';
  }
+ if(i===1||i===3)html+='<h4>أداء أجور الأساتذة حسب تاريخ الصرف</h4>'+lines([['التسبيقات المصروفة',c(f.advancePaid)],['التسويات المصروفة',c(f.teacherPaid)-c(f.advancePaid)],['إجمالي الأداء',c(f.teacherPaid)]])+table(['التاريخ','الأستاذ','العملية','المبلغ'],db.tp.filter(x=>!x.cancelledAt&&emciaValidDate(x.date)&&x.date?.slice(0,7)===m&&+x.amount>0).map(x=>[E(x.date),E(name(db.t,x.tid)),x.kind==='advance'?'تسبيق':'تسوية',F(c(x.amount))]));
  target.innerHTML='<div class="card"><h3>'+['تفاصيل المداخيل','تفاصيل المصاريف','ديون المدير','حساب الباقي','مصاريف الصيف','التجهيز والإصلاح','حساب الفائض'][i]+' · '+E(m)+'</h3>'+html+'<button class="secondary" onclick="officeOpen(-1)">إغلاق التفاصيل</button></div>';
  const btn=$('#officeAllocate');if(btn)btn.onclick=()=>{$('#opsReserveFund').value=i===4?'low':'dev';$('#opsReserveMonth').value=m;$('#opsReserveAmount').focus()};
  const form=$('#officeDebtForm');
@@ -1765,7 +1766,9 @@ function emciaFinanceOperationsPlaceholder(){
  '<div class="card"><h3>شاشة المتابعة</h3><p class="muted">المقبوضات والمصاريف حسب شهر تسجيلها، ومستحقات الأساتذة حسب شهر الاستحقاق. الأرقام المعروضة لا تعني بالضرورة سيولة حرة.</p><div class="row"><div><label>الشهر</label><input type="month" id="emciaOperationsMonthInput" value="'+esc(m)+'" onchange="window.emciaOperationsMonth=this.value;emciaFinanceOperationsPlaceholder()"></div></div></div>'+
  officePanel(comparison)+financeBridge(comparison)+
  '<h3 class="emcia-flow-section">المداخيل</h3><div class="row" style="gap:10px;align-items:stretch">'+card("مقبوضات المتعلمين",cash,"الأداءات الدراسية والمداخيل الإضافية المرتبطة بالمتعلمين","emcia-flow-income")+card("مداخيل أخرى",other,"مداخيل غير مرتبطة بمتعلم","emcia-flow-income")+'</div>'+
- '<h3 class="emcia-flow-section">المصاريف والمستحقات</h3><div class="row" style="gap:10px;align-items:stretch">'+card("إجمالي مستحقات الأساتذة",gross,"حصة الشهر "+money(gross-late)+" + حصة المتأخرات "+money(late),"emcia-flow-expense")+card("المصاريف الثابتة",fixed,"كالكراء والأجور المسجلة ضمن المصاريف الثابتة","emcia-flow-expense")+card("المصاريف المتغيرة",variable,"باقي المصاريف المسجلة","emcia-flow-expense")+card("تسبيقات الأساتذة",advancePaid,"حسب تاريخ الصرف","emcia-flow-expense")+card("أداءات الأساتذة خلال الشهر",teacherPaid-advancePaid,"المبالغ المستلمة فعلياً حسب تاريخ الصرف","emcia-flow-expense")+'</div>'+
+ '<h3 class="emcia-flow-section">تفاصيل المصاريف</h3><div class="row" style="gap:10px;align-items:stretch">'+
+ [['المصاريف الثابتة',fixed,'الكراء وأجور المستخدمين والمصاريف الثابتة الأخرى'],['المصاريف المتغيرة',variable,'باقي المصاريف المسجلة'],['أداء أجور الأساتذة',teacherPaid,'تسبيقات '+money(advancePaid)+' · تسويات '+money(teacherPaid-advancePaid)]].map(([label,value,note],i)=>'<button type="button" class="card emcia-flow-card emcia-flow-expense" style="flex:1;min-width:175px;margin:0;background:#884323;color:white;white-space:normal" onclick="officeOpen(1);document.querySelectorAll(\'#officeDetail h4\')['+i+'].scrollIntoView({block:\'center\'})">'+label+'<bdi dir="ltr" class="emcia-finance-amount">'+money(value)+'</bdi><small style="color:inherit">'+note+'</small></button>').join('')+'</div>'+
+ '<h3 class="emcia-flow-section">مستحقات الأساتذة حسب شهر الاستحقاق</h3>'+card("إجمالي مستحقات الأساتذة",gross,"حصة الشهر "+money(gross-late)+" + حصة المتأخرات "+money(late),"emcia-flow-expense")+
  (pendingTeachers.length?'<p class="muted">قيد التسوية: '+pendingTeachers.map(t=>esc(objName(t))).join('، ')+'</p>':'')+
  '<h3>حركة السيولة الفعلية</h3><div class="emcia-finance-totals">'+
  '<div class="card emcia-flow-card">تسديد ديون المدير<bdi class="emcia-finance-amount">'+money(officeDebt(m).returned/100)+'</bdi></div>'+
